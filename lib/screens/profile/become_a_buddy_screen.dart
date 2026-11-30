@@ -17,6 +17,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
   final _formKey = GlobalKey<FormState>();
   late bool _isBuddy;
   late TextEditingController _rateController;
+  late TextEditingController _upiController;
   late List<String> _selectedCategories;
   bool _isSaving = false;
 
@@ -28,12 +29,14 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     _rateController = TextEditingController(
       text: p.hourlyRate > 0 ? p.hourlyRate.toInt().toString() : '299',
     );
+    _upiController = TextEditingController(text: p.upiId);
     _selectedCategories = List.from(p.categories);
   }
 
   @override
   void dispose() {
     _rateController.dispose();
+    _upiController.dispose();
     super.dispose();
   }
 
@@ -57,6 +60,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     final updated = widget.profile.copyWith(
       isBuddy: _isBuddy,
       hourlyRate: _isBuddy ? (double.tryParse(_rateController.text.trim()) ?? 0.0) : 0.0,
+      upiId: _isBuddy ? _upiController.text.trim() : widget.profile.upiId,
       categories: _isBuddy ? _selectedCategories : const [],
     );
 
@@ -196,6 +200,34 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                             validator: (v) {
                               if (_isBuddy && (double.tryParse(v ?? '') == null || double.parse(v!) <= 0)) {
                                 return 'Please enter a valid rate in Rupees';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'Payout UPI ID (Instant Disbursal) *',
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _upiController,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'UPI ID / VPA',
+                              prefixIcon: Icon(Icons.account_balance_wallet_outlined, size: 20),
+                              hintText: 'e.g. yourname@okhdfcbank or 9876543210@upi',
+                              helperText: 'Your earnings are automatically disbursed here after every completed session.',
+                            ),
+                            validator: (v) {
+                              if (_isBuddy) {
+                                final val = (v ?? '').trim();
+                                if (val.isEmpty) {
+                                  return 'Please enter your UPI ID to receive payouts';
+                                }
+                                if (!val.contains('@')) {
+                                  return 'Enter a valid UPI ID (must include @, e.g. name@upi)';
+                                }
                               }
                               return null;
                             },

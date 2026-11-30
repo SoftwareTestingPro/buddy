@@ -133,6 +133,18 @@ class _BookingModalState extends State<BookingModal> {
       return;
     }
 
+    final currentUser = BuddyRepository.instance.currentUser;
+    if (currentUser != null && currentUser.walletBalance < _totalPrice) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Insufficient wallet balance (₹${currentUser.walletBalance.toInt()}). Need ₹${_totalPrice.toInt()} for escrow.'),
+          backgroundColor: AppTheme.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
     await BuddyRepository.instance.createBooking(
@@ -326,27 +338,85 @@ class _BookingModalState extends State<BookingModal> {
               ),
               const SizedBox(height: 20),
               // Price Summary
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.cardBorder),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Total Estimated Escrow:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    Text(
-                      '₹${_totalPrice.toInt()}',
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.primary,
-                      ),
+              Builder(
+                builder: (context) {
+                  final currentUser = BuddyRepository.instance.currentUser;
+                  final wallet = currentUser?.walletBalance ?? 0.0;
+                  final hasEnough = wallet >= _totalPrice;
+
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppTheme.cardBorder),
                     ),
-                  ],
-                ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('Total Escrow Amount:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                            Text(
+                              '₹${_totalPrice.toInt()}',
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w900,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        const Divider(height: 1),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.account_balance_wallet_outlined, size: 16, color: AppTheme.textSecondary),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Your Wallet Balance: ₹${wallet.toInt()}',
+                                  style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: hasEnough ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                hasEnough ? 'Sufficient Balance' : 'Low Balance',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: hasEnough ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(Icons.shield_outlined, size: 13, color: Color(0xFF16A34A)),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                'Held safely in escrow. Only released to ${widget.buddy.fullName.split(' ').first} after End PIN confirmation.',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 20),
               Container(

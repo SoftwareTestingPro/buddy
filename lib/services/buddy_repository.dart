@@ -493,7 +493,24 @@ class BuddyRepository extends ChangeNotifier {
       notes: notes,
       status: BookingStatus.pending,
       startPin: randomPin,
+      paymentStatus: 'escrow_held',
     );
+
+    // Escrow Deduction: Debit from client's wallet balance into escrow
+    if (_currentUser != null) {
+      final updatedWallet = (_currentUser!.walletBalance - total).clamp(0.0, double.infinity);
+      final updatedEscrow = _currentUser!.escrowBalance + total;
+      _currentUser = _currentUser!.copyWith(
+        walletBalance: updatedWallet,
+        escrowBalance: updatedEscrow,
+      );
+      await _saveCurrentUser();
+      await SupabaseService.instance.updateProfileStats(
+        _currentUser!.id,
+        walletBalance: updatedWallet,
+        escrowBalance: updatedEscrow,
+      );
+    }
 
     _bookings.insert(0, booking);
     await _saveBookings();
@@ -516,6 +533,7 @@ class BuddyRepository extends ChangeNotifier {
         'notes': booking.notes,
         'status': booking.status.name,
         'start_pin': booking.startPin,
+        'payment_status': 'escrow_held',
       });
     }
 
@@ -549,6 +567,15 @@ class BuddyRepository extends ChangeNotifier {
       final old = _bookings[idx];
       final isStatusTransition = old.status != newStatus;
 
+      String newPaymentStatus = old.paymentStatus;
+      if (newStatus == BookingStatus.completed) {
+        newPaymentStatus = 'released_to_buddy';
+      } else if (newStatus == BookingStatus.cancelled) {
+        newPaymentStatus = 'refunded_to_client';
+      } else if (newStatus == BookingStatus.disputed) {
+        newPaymentStatus = 'dispute_held';
+      }
+
       final updated = Booking(
         id: old.id,
         clientId: old.clientId,
@@ -568,15 +595,81 @@ class BuddyRepository extends ChangeNotifier {
         startedAt: startedAt ?? old.startedAt,
         endPin: endPin ?? old.endPin,
         completedAt: completedAt ?? old.completedAt,
+        paymentStatus: newPaymentStatus,
       );
       _bookings[idx] = updated;
       await _saveBookings();
+
+      // Handle Escrow Accounting Transitions:
+      if (isStatusTransition) {
+        // 1. If Booking Cancelled: Refund escrow amount back to Client's available wallet
+        if (newStatus == BookingStatus.cancelled) {
+          if (_currentUser != null && _currentUser!.id == old.clientId) {
+            final newWallet = _currentUser!.walletBalance + old.totalAmount;
+            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+            _currentUser = _currentUser!.copyWith(
+              walletBalance: newWallet,
+              escrowBalance: newEscrow,
+            );
+            await _saveCurrentUser();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              walletBalance: newWallet,
+              escrowBalance: newEscrow,
+            );
+          }
+        }
+
+        // 2. If Booking Completed: Release Escrow to Buddy (minus 10% platform fee, 2% gateway fee & ₹2 UPI fee) & clear Client's held escrow
+        if (newStatus == BookingStatus.completed) {
+          // Calculate realistic net payout for the companion:
+          // Gross - 10% platform fee - 2% payment gateway fee - ₹2 UPI payout fee
+          final platformFee = (old.totalAmount * 0.10).roundToDouble();
+          final gatewayFee = (old.totalAmount * 0.02).roundToDouble();
+          const upiFee = 2.0;
+          final netPayout = (old.totalAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
+
+          // If current logged-in user is the client who booked, clear their held escrow
+          if (_currentUser != null && _currentUser!.id == old.clientId) {
+            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+            _currentUser = _currentUser!.copyWith(escrowBalance: newEscrow);
+            await _saveCurrentUser();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              escrowBalance: newEscrow,
+            );
+          }
+          // If current logged-in user is the buddy being booked, disburse net earnings directly to their wallet
+          if (_currentUser != null && _currentUser!.id == old.buddyId) {
+            final newWallet = _currentUser!.walletBalance + netPayout;
+            _currentUser = _currentUser!.copyWith(walletBalance: newWallet);
+            await _saveCurrentUser();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              walletBalance: newWallet,
+            );
+          } else {
+            // Buddy is not the currently active device user: sync their profile balance in Supabase
+            final buddyProfile = _buddies.firstWhere(
+              (b) => b.id == old.buddyId,
+              orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
+            );
+            final newBuddyWallet = buddyProfile.walletBalance + netPayout;
+            await SupabaseService.instance.updateProfileStats(
+              old.buddyId,
+              walletBalance: newBuddyWallet,
+            );
+          }
+        }
+      }
+
       await SupabaseService.instance.updateBookingStatus(
         bookingId,
         newStatus.name,
         startedAt: startedAt ?? old.startedAt,
         completedAt: completedAt ?? old.completedAt,
         endPin: endPin ?? old.endPin,
+        paymentStatus: newPaymentStatus,
       );
       notifyListeners();
 

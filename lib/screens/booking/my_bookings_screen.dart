@@ -680,6 +680,203 @@ class MyBookingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  // Realistic Payment & Payout Breakdown (Platform fee 10%, Gateway fee 2%, UPI Disbursal)
+                  Builder(
+                    builder: (context) {
+                      final isBuddyOfBooking = repo.currentUser != null && repo.currentUser!.id == b.buddyId;
+                      final isCompleted = b.status == BookingStatus.completed;
+
+                      // Accounting calculations:
+                      final grossAmount = b.totalAmount; // Base booking amount
+                      final platformFee = (grossAmount * 0.10).roundToDouble(); // 10% platform fee
+                      final gatewayFee = (grossAmount * 0.02).roundToDouble(); // 2% payment gateway processing fee
+                      const upiFee = 2.0; // Flat ₹2 instant UPI payout gateway fee
+                      const handlingFee = 15.0; // ₹15 platform safety & escrow handling fee
+
+                      // Net received by User 2 (Companion):
+                      // Gross booking - 10% Platform commission - 2% Payment Gateway Fee - ₹2 UPI payout fee
+                      final buddyNetPayout = (grossAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isCompleted ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isCompleted ? const Color(0xFFBBF7D0) : AppTheme.cardBorderSubtle,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      isCompleted ? Icons.check_circle_rounded : Icons.receipt_long_rounded,
+                                      size: 16,
+                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      isBuddyOfBooking
+                                          ? (isCompleted ? 'Payout Receipt (Disbursed to UPI)' : 'Estimated Payout Breakup')
+                                          : (isCompleted ? 'Payment Receipt (Settled via Escrow)' : 'Escrow Payment Breakup'),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: isCompleted ? const Color(0xFF15803D) : const Color(0xFF1E293B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    isCompleted
+                                        ? 'Settled'
+                                        : (b.status == BookingStatus.cancelled ? 'Refunded' : 'Held in Escrow'),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: isCompleted ? const Color(0xFF166534) : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Base Session (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):',
+                                  style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                                ),
+                                Text(
+                                  '₹${grossAmount.toInt()}',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                                ),
+                              ],
+                            ),
+                            if (isBuddyOfBooking) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Platform Commission (10%):',
+                                    style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                                  ),
+                                  Text(
+                                    '- ₹${platformFee.toInt()}',
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Payment Gateway Processing Fee (2%):',
+                                    style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                                  ),
+                                  Text(
+                                    '- ₹${gatewayFee.toInt()}',
+                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              const Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Instant UPI Payout Disbursal Fee:',
+                                    style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                                  ),
+                                  Text(
+                                    '- ₹2',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 14),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Net Disbursed to Your UPI:',
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                      ),
+                                      if (repo.currentUser?.upiId.isNotEmpty == true)
+                                        Text(
+                                          '(${repo.currentUser!.upiId})',
+                                          style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                                        ),
+                                    ],
+                                  ),
+                                  Text(
+                                    '₹${buddyNetPayout.toInt()}',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w900,
+                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else ...[
+                              const SizedBox(height: 4),
+                              const Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Escrow Safety & Convenience Fee:',
+                                    style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                                  ),
+                                  Text(
+                                    '₹15 (Included)',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF16A34A)),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 14),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'Total Amount Paid / Escrowed:',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                  ),
+                                  Text(
+                                    '₹${grossAmount.toInt()}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

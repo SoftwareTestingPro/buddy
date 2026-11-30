@@ -19,6 +19,7 @@ class Booking {
   final String endPin;
   final DateTime? startedAt;
   final DateTime? completedAt;
+  final String paymentStatus; // 'escrow_held', 'released_to_buddy', 'refunded_to_client', 'dispute_held'
 
   Booking({
     required this.id,
@@ -39,6 +40,7 @@ class Booking {
     this.endPin = '',
     this.startedAt,
     this.completedAt,
+    this.paymentStatus = 'escrow_held',
   });
 
   Map<String, dynamic> toJson() {
@@ -61,6 +63,7 @@ class Booking {
       'endPin': endPin,
       'startedAt': startedAt?.toIso8601String(),
       'completedAt': completedAt?.toIso8601String(),
+      'paymentStatus': paymentStatus,
     };
   }
 
@@ -89,6 +92,7 @@ class Booking {
       endPin: (json['endPin'] ?? json['end_pin']) as String? ?? '',
       startedAt: (json['startedAt'] ?? json['started_at']) != null ? DateTime.tryParse((json['startedAt'] ?? json['started_at']) as String) : null,
       completedAt: (json['completedAt'] ?? json['completed_at']) != null ? DateTime.tryParse((json['completedAt'] ?? json['completed_at']) as String) : null,
+      paymentStatus: (json['paymentStatus'] ?? json['payment_status']) as String? ?? 'escrow_held',
     );
   }
 }

@@ -58,6 +58,9 @@ class SupabaseService {
             'isVerified': row['verified'] ?? false,
             'categories': row['categories'] ?? [],
             'activePlanId': row['active_plan_id'] ?? 'starter',
+            'upiId': row['upi_id'] ?? '',
+            'walletBalance': (row['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
+            'escrowBalance': (row['escrow_balance'] as num?)?.toDouble() ?? 0.0,
           });
         }
       } else {
@@ -98,6 +101,9 @@ class SupabaseService {
             'isVerified': row['verified'] ?? false,
             'categories': row['categories'] ?? [],
             'activePlanId': row['active_plan_id'] ?? 'starter',
+            'upiId': row['upi_id'] ?? '',
+            'walletBalance': (row['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
+            'escrowBalance': (row['escrow_balance'] as num?)?.toDouble() ?? 0.0,
           });
         }).toList();
       } else {
@@ -134,6 +140,9 @@ class SupabaseService {
         'verified': profile.isVerified,
         'categories': profile.categories,
         'active_plan_id': profile.activePlanId ?? 'starter',
+        'upi_id': profile.upiId,
+        'wallet_balance': profile.walletBalance,
+        'escrow_balance': profile.escrowBalance,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
 
@@ -154,8 +163,16 @@ class SupabaseService {
     return false;
   }
 
-  /// Update profile stats (e.g. rating, total_reviews, completed_bookings) in Supabase
-  Future<bool> updateProfileStats(String userId, {double? rating, int? totalReviews, int? completedBookings}) async {
+  /// Update profile stats (e.g. rating, total_reviews, completed_bookings, wallet_balance, escrow_balance, upi_id) in Supabase
+  Future<bool> updateProfileStats(
+    String userId, {
+    double? rating,
+    int? totalReviews,
+    int? completedBookings,
+    double? walletBalance,
+    double? escrowBalance,
+    String? upiId,
+  }) async {
     if (!isConfigured) return false;
 
     try {
@@ -164,6 +181,9 @@ class SupabaseService {
       if (rating != null) payloadMap['rating'] = rating;
       if (totalReviews != null) payloadMap['total_reviews'] = totalReviews;
       if (completedBookings != null) payloadMap['completed_bookings'] = completedBookings;
+      if (walletBalance != null) payloadMap['wallet_balance'] = walletBalance;
+      if (escrowBalance != null) payloadMap['escrow_balance'] = escrowBalance;
+      if (upiId != null) payloadMap['upi_id'] = upiId;
       payloadMap['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
       final response = await http.patch(url, headers: _headers, body: jsonEncode(payloadMap));
@@ -248,6 +268,7 @@ class SupabaseService {
     DateTime? startedAt,
     DateTime? completedAt,
     String? endPin,
+    String? paymentStatus,
   }) async {
     if (!isConfigured) return false;
 
@@ -262,6 +283,9 @@ class SupabaseService {
       }
       if (endPin != null) {
         payloadMap['end_pin'] = endPin;
+      }
+      if (paymentStatus != null) {
+        payloadMap['payment_status'] = paymentStatus;
       }
       final payload = jsonEncode(payloadMap);
 

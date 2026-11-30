@@ -16,6 +16,9 @@ class UserProfile {
   final List<String> languages;
   final int completedBookings;
   final String? activePlanId; // e.g. 'plus', 'vip' or null
+  final String upiId; // UPI VPA for receiving payouts (e.g. user@okhdfcbank)
+  final double walletBalance; // Available funds for booking meetups or withdrawing
+  final double escrowBalance; // Funds currently held in safety escrow during active bookings
 
   UserProfile({
     required this.id,
@@ -35,6 +38,9 @@ class UserProfile {
     this.languages = const ['English'],
     this.completedBookings = 0,
     this.activePlanId = 'starter',
+    this.upiId = '',
+    this.walletBalance = 1500.0, // Default welcome balance for testing/simulation
+    this.escrowBalance = 0.0,
   });
 
   bool get hasActivePlan => activePlanId != null && activePlanId!.isNotEmpty;
@@ -64,6 +70,9 @@ class UserProfile {
     List<String>? languages,
     int? completedBookings,
     String? activePlanId,
+    String? upiId,
+    double? walletBalance,
+    double? escrowBalance,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -83,6 +92,9 @@ class UserProfile {
       languages: languages ?? this.languages,
       completedBookings: completedBookings ?? this.completedBookings,
       activePlanId: activePlanId ?? this.activePlanId,
+      upiId: upiId ?? this.upiId,
+      walletBalance: walletBalance ?? this.walletBalance,
+      escrowBalance: escrowBalance ?? this.escrowBalance,
     );
   }
 
@@ -105,6 +117,9 @@ class UserProfile {
       'languages': languages,
       'completedBookings': completedBookings,
       'activePlanId': activePlanId,
+      'upiId': upiId,
+      'walletBalance': walletBalance,
+      'escrowBalance': escrowBalance,
     };
   }
 
@@ -127,6 +142,9 @@ class UserProfile {
       languages: (json['languages'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? ['English'],
       completedBookings: json['completedBookings'] as int? ?? 0,
       activePlanId: json['activePlanId'] as String? ?? 'starter',
+      upiId: json['upiId'] as String? ?? json['upi_id'] as String? ?? '',
+      walletBalance: (json['walletBalance'] as num?)?.toDouble() ?? (json['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
+      escrowBalance: (json['escrowBalance'] as num?)?.toDouble() ?? (json['escrow_balance'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

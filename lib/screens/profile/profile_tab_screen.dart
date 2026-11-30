@@ -258,6 +258,123 @@ class ProfileTabScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
+                    // 2. Wallet & Escrow Balance Card (Phase 1 In-App Simulation)
+                    if (isAuth) ...[
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withValues(alpha: 0.18),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF38BDF8), size: 20),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Buddy Wallet & Escrow',
+                                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Text(
+                                    '100% Escrow Protected',
+                                    style: TextStyle(color: Color(0xFF34D399), fontSize: 11, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'AVAILABLE BALANCE',
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.5),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '₹${user.walletBalance.toInt()}',
+                                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(height: 38, width: 1, color: Colors.white24),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'IN SAFETY ESCROW',
+                                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF94A3B8), letterSpacing: 0.5),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '₹${user.escrowBalance.toInt()}',
+                                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFFFBBF24)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (user.isBuddy && user.upiId.isNotEmpty) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.bolt_rounded, color: Color(0xFF38BDF8), size: 16),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Payout UPI: ${user.upiId}',
+                                        style: const TextStyle(color: Color(0xFFE2E8F0), fontSize: 12, fontWeight: FontWeight.w600),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const Text('Instant', style: TextStyle(color: Color(0xFF34D399), fontSize: 11, fontWeight: FontWeight.bold)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     // 2. Banner: Contact update or notifications
                     if (isAuth && user.phoneNumber.isEmpty) ...[
                       Container(

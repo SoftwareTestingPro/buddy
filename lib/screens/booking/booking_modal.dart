@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/booking.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
@@ -123,6 +124,63 @@ class _BookingModalState extends State<BookingModal> {
       return;
     }
 
+    // 1. Check companion's available days
+    final weekday = bookingDateTime.weekday; // 1=Mon..7=Sun
+    if (!widget.buddy.availableDays.contains(weekday)) {
+      const dayNames = {1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'};
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${widget.buddy.fullName} is not available on ${dayNames[weekday]}. Please pick another date.'),
+          backgroundColor: AppTheme.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // 2. Check companion's working availability hours
+    final bookingEndHour = _selectedTime.hour + _durationHours;
+    if (_selectedTime.hour < widget.buddy.availabilityStartHour || bookingEndHour > widget.buddy.availabilityEndHour) {
+      final startSuffix = widget.buddy.availabilityStartHour >= 12 ? 'PM' : 'AM';
+      final startH12 = widget.buddy.availabilityStartHour == 0 ? 12 : (widget.buddy.availabilityStartHour > 12 ? widget.buddy.availabilityStartHour - 12 : widget.buddy.availabilityStartHour);
+      final endSuffix = widget.buddy.availabilityEndHour >= 12 ? 'PM' : 'AM';
+      final endH12 = widget.buddy.availabilityEndHour == 0 ? 12 : (widget.buddy.availabilityEndHour > 12 ? widget.buddy.availabilityEndHour - 12 : widget.buddy.availabilityEndHour);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${widget.buddy.fullName} is available between $startH12:00 $startSuffix and $endH12:00 $endSuffix. Please select within these hours.'),
+          backgroundColor: AppTheme.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // 3. Check for existing booked slots collision (confirmed or inProgress)
+    final existingBookings = BuddyRepository.instance.bookings.where((b) {
+      if (b.buddyId != widget.buddy.id) return false;
+      return b.status == BookingStatus.confirmed || b.status == BookingStatus.inProgress || b.status == BookingStatus.pending;
+    });
+
+    final bookingEnd = bookingDateTime.add(Duration(hours: _durationHours));
+    final hasConflict = existingBookings.any((b) {
+      final bStart = b.dateTime;
+      final bEnd = b.dateTime.add(Duration(hours: b.durationHours));
+      // Overlap condition: booking starts before bEnd and ends after bStart
+      return bookingDateTime.isBefore(bEnd) && bookingEnd.isAfter(bStart);
+    });
+
+    if (hasConflict) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${widget.buddy.fullName} is already booked during this time window. Please pick a free slot!'),
+          backgroundColor: AppTheme.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (!_agreedToSafety) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -221,8 +279,8 @@ class _BookingModalState extends State<BookingModal> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-              const Divider(height: 1, color: AppTheme.cardBorderSubtle),
+              // Companion Availability Card & Free Slots Visualizer
+              _buildCompanionAvailabilityCard(),
               const SizedBox(height: 16),
               const Text('Select Activity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
               const SizedBox(height: 8),
@@ -451,6 +509,89 @@ class _BookingModalState extends State<BookingModal> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCompanionAvailabilityCard() {
+    final startH = widget.buddy.availabilityStartHour;
+    final endH = widget.buddy.availabilityEndHour;
+
+    final startSuffix = startH >= 12 ? 'PM' : 'AM';
+    final startH12 = startH == 0 ? 12 : (startH > 12 ? startH - 12 : startH);
+    final endSuffix = endH >= 12 ? 'PM' : 'AM';
+    final endH12 = endH == 0 ? 12 : (endH > 12 ? endH - 12 : endH);
+
+    // Find any existing confirmed/pending bookings for this companion on the selected date
+    final existingBookingsForDay = BuddyRepository.instance.bookings.where((b) {
+      if (b.buddyId != widget.buddy.id) return false;
+      if (b.status != BookingStatus.confirmed && b.status != BookingStatus.inProgress && b.status != BookingStatus.pending) return false;
+      return b.dateTime.year == _selectedDate.year &&
+          b.dateTime.month == _selectedDate.month &&
+          b.dateTime.day == _selectedDate.day;
+    }).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.access_time_filled_rounded, size: 16, color: Color(0xFF15803D)),
+              const SizedBox(width: 6),
+              Text(
+                'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Color(0xFF166534)),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  'Verified Hours',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '${widget.buddy.fullName.split(' ').first} typically accepts meetups during these hours.',
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF15803D)),
+          ),
+          if (existingBookingsForDay.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFDE68A)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.event_busy_rounded, size: 14, color: Color(0xFFD97706)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Busy slots on this date: ${existingBookingsForDay.map((b) => '${b.dateTime.hour.toString().padLeft(2, '0')}:${b.dateTime.minute.toString().padLeft(2, '0')} (${b.durationHours}h)').join(', ')}',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

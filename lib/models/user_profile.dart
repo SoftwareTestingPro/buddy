@@ -20,6 +20,9 @@ class UserProfile {
   final double walletBalance; // Available funds for booking meetups or withdrawing
   final double escrowBalance; // Funds currently held in safety escrow during active bookings
   final double penaltyDebt; // Unpaid cancellation penalty debt owed to the platform
+  final int availabilityStartHour; // Starting hour companion is free (0..23, e.g. 16 for 4 PM)
+  final int availabilityEndHour; // Ending hour companion is free (0..23, e.g. 22 for 10 PM)
+  final List<int> availableDays; // Days available (1=Mon..7=Sun, default all 7 days)
 
   UserProfile({
     required this.id,
@@ -43,6 +46,9 @@ class UserProfile {
     this.walletBalance = 1500.0, // Default welcome balance for testing/simulation
     this.escrowBalance = 0.0,
     this.penaltyDebt = 0.0,
+    this.availabilityStartHour = 10, // Default 10:00 AM
+    this.availabilityEndHour = 22, // Default 10:00 PM
+    this.availableDays = const [1, 2, 3, 4, 5, 6, 7], // All days default
   });
 
   bool get hasActivePlan => activePlanId != null && activePlanId!.isNotEmpty;
@@ -76,6 +82,9 @@ class UserProfile {
     double? walletBalance,
     double? escrowBalance,
     double? penaltyDebt,
+    int? availabilityStartHour,
+    int? availabilityEndHour,
+    List<int>? availableDays,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -99,6 +108,9 @@ class UserProfile {
       walletBalance: walletBalance ?? this.walletBalance,
       escrowBalance: escrowBalance ?? this.escrowBalance,
       penaltyDebt: penaltyDebt ?? this.penaltyDebt,
+      availabilityStartHour: availabilityStartHour ?? this.availabilityStartHour,
+      availabilityEndHour: availabilityEndHour ?? this.availabilityEndHour,
+      availableDays: availableDays ?? this.availableDays,
     );
   }
 
@@ -125,6 +137,9 @@ class UserProfile {
       'walletBalance': walletBalance,
       'escrowBalance': escrowBalance,
       'penaltyDebt': penaltyDebt,
+      'availabilityStartHour': availabilityStartHour,
+      'availabilityEndHour': availabilityEndHour,
+      'availableDays': availableDays,
     };
   }
 
@@ -151,6 +166,11 @@ class UserProfile {
       walletBalance: (json['walletBalance'] as num?)?.toDouble() ?? (json['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
       escrowBalance: (json['escrowBalance'] as num?)?.toDouble() ?? (json['escrow_balance'] as num?)?.toDouble() ?? 0.0,
       penaltyDebt: (json['penaltyDebt'] as num?)?.toDouble() ?? (json['penalty_debt'] as num?)?.toDouble() ?? 0.0,
+      availabilityStartHour: (json['availabilityStartHour'] as num?)?.toInt() ?? (json['availability_start_hour'] as num?)?.toInt() ?? 10,
+      availabilityEndHour: (json['availabilityEndHour'] as num?)?.toInt() ?? (json['availability_end_hour'] as num?)?.toInt() ?? 22,
+      availableDays: (json['availableDays'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ??
+          (json['available_days'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ??
+          const [1, 2, 3, 4, 5, 6, 7],
     );
   }
 }

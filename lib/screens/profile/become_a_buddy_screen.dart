@@ -20,7 +20,11 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
   late TextEditingController _rateController;
   late TextEditingController _upiController;
   late List<String> _selectedCategories;
+  late int _startHour;
+  late int _endHour;
+  late List<int> _selectedDays;
   bool _isSaving = false;
+  String? _expandedCategory;
 
   @override
   void initState() {
@@ -32,6 +36,9 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     );
     _upiController = TextEditingController(text: p.upiId);
     _selectedCategories = List.from(p.categories);
+    _startHour = p.availabilityStartHour;
+    _endHour = p.availabilityEndHour;
+    _selectedDays = List.from(p.availableDays);
   }
 
   @override
@@ -65,6 +72,9 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
       hourlyRate: rate,
       categories: _selectedCategories,
       upiId: upi,
+      availabilityStartHour: _startHour,
+      availabilityEndHour: _endHour,
+      availableDays: _selectedDays,
     );
 
     await BuddyRepository.instance.updateProfile(updatedProfile);
@@ -106,7 +116,6 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
           final buddyBookings = allBookings.where((b) => b.buddyId == currentUid).toList();
 
           // Aggregate stats
-          final totalReceived = buddyBookings.length;
           final completedBookings = buddyBookings.where((b) => b.status == BookingStatus.completed).toList();
           final cancelledBookings = buddyBookings.where((b) => b.status == BookingStatus.cancelled).toList();
           final expiredBookings = buddyBookings.where((b) => b.status == BookingStatus.expired).toList();
@@ -214,14 +223,14 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Booking Statistics Grid (Received, Completed, Cancelled, Expired, Disputed, Pending)
-                      _buildBookingStatsGrid(
-                        totalReceived: totalReceived,
-                        completed: completedBookings.length,
-                        cancelled: cancelledBookings.length,
-                        expired: expiredBookings.length,
-                        disputed: disputedBookings.length,
-                        pending: pendingBookings.length,
+                      // Booking Statistics & Interactive Expandable Breakdown
+                      _buildInteractiveBookingBreakdown(
+                        totalReceivedList: buddyBookings,
+                        completedList: completedBookings,
+                        cancelledList: cancelledBookings,
+                        expiredList: expiredBookings,
+                        disputedList: disputedBookings,
+                        pendingList: pendingBookings,
                       ),
                       const SizedBox(height: 24),
 
@@ -325,6 +334,114 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                   }
                                   return null;
                                 },
+                              ),
+                              const SizedBox(height: 20),
+                              const Text(
+                                'Daily Availability Window *',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Clients can only select booking slots within your active daily hours (e.g. after 4 PM):',
+                                style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: DropdownButtonFormField<int>(
+                                      value: _startHour,
+                                      decoration: const InputDecoration(
+                                        labelText: 'From Time',
+                                        prefixIcon: Icon(Icons.wb_sunny_outlined, size: 18),
+                                      ),
+                                      items: List.generate(24, (h) {
+                                        final suffix = h >= 12 ? 'PM' : 'AM';
+                                        final hour12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+                                        return DropdownMenuItem(
+                                          value: h,
+                                          child: Text('$hour12:00 $suffix'),
+                                        );
+                                      }),
+                                      onChanged: (val) {
+                                        if (val != null) {
+                                          setState(() {
+                                            _startHour = val;
+                                            if (_endHour <= _startHour) {
+                                              _endHour = (_startHour + 4).clamp(0, 23);
+                                            }
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: DropdownButtonFormField<int>(
+                                      value: _endHour,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Until Time',
+                                        prefixIcon: Icon(Icons.nightlight_outlined, size: 18),
+                                      ),
+                                      items: List.generate(24, (h) {
+                                        final suffix = h >= 12 ? 'PM' : 'AM';
+                                        final hour12 = h == 0 ? 12 : (h > 12 ? h - 12 : h);
+                                        return DropdownMenuItem(
+                                          value: h,
+                                          child: Text('$hour12:00 $suffix'),
+                                        );
+                                      }),
+                                      onChanged: (val) {
+                                        if (val != null) {
+                                          setState(() => _endHour = val);
+                                        }
+                                      },
+                                      validator: (v) {
+                                        if (_isBuddy && (v ?? 0) <= _startHour) {
+                                          return 'Must be after start time';
+                                        }
+                                        return null;
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 18),
+                              const Text(
+                                'Available Days of the Week',
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  {'day': 1, 'label': 'Mon'},
+                                  {'day': 2, 'label': 'Tue'},
+                                  {'day': 3, 'label': 'Wed'},
+                                  {'day': 4, 'label': 'Thu'},
+                                  {'day': 5, 'label': 'Fri'},
+                                  {'day': 6, 'label': 'Sat'},
+                                  {'day': 7, 'label': 'Sun'},
+                                ].map((d) {
+                                  final dayNum = d['day'] as int;
+                                  final isSelected = _selectedDays.contains(dayNum);
+                                  return FilterChip(
+                                    label: Text(d['label'] as String),
+                                    selected: isSelected,
+                                    onSelected: (sel) {
+                                      setState(() {
+                                        if (sel) {
+                                          _selectedDays.add(dayNum);
+                                        } else if (_selectedDays.length > 1) {
+                                          _selectedDays.remove(dayNum);
+                                        }
+                                      });
+                                    },
+                                    selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                    checkmarkColor: AppTheme.primary,
+                                  );
+                                }).toList(),
                               ),
                               const SizedBox(height: 20),
                               const Text(
@@ -593,25 +710,290 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     );
   }
 
-  Widget _buildBookingStatsGrid({
-    required int totalReceived,
-    required int completed,
-    required int cancelled,
-    required int expired,
-    required int disputed,
-    required int pending,
+  Widget _buildInteractiveBookingBreakdown({
+    required List<Booking> totalReceivedList,
+    required List<Booking> completedList,
+    required List<Booking> cancelledList,
+    required List<Booking> expiredList,
+    required List<Booking> disputedList,
+    required List<Booking> pendingList,
   }) {
+    final categories = [
+      {
+        'id': 'received',
+        'title': 'Total Received',
+        'subtitle': 'All incoming meetup requests',
+        'count': totalReceivedList.length,
+        'icon': Icons.inbox_rounded,
+        'color': const Color(0xFF2563EB),
+        'bg': const Color(0xFFEFF6FF),
+        'bookings': totalReceivedList,
+      },
+      {
+        'id': 'completed',
+        'title': 'Completed Sessions',
+        'subtitle': 'Finished & payout disbursed',
+        'count': completedList.length,
+        'icon': Icons.check_circle_rounded,
+        'color': const Color(0xFF10B981),
+        'bg': const Color(0xFFECFDF5),
+        'bookings': completedList,
+      },
+      {
+        'id': 'pending',
+        'title': 'Pending Requests',
+        'subtitle': 'Awaiting your confirmation',
+        'count': pendingList.length,
+        'icon': Icons.hourglass_top_rounded,
+        'color': const Color(0xFFD97706),
+        'bg': const Color(0xFFFFFBEB),
+        'bookings': pendingList,
+      },
+      {
+        'id': 'cancelled',
+        'title': 'Cancelled',
+        'subtitle': 'Cancelled by client or companion',
+        'count': cancelledList.length,
+        'icon': Icons.cancel_rounded,
+        'color': const Color(0xFFEF4444),
+        'bg': const Color(0xFFFEF2F2),
+        'bookings': cancelledList,
+      },
+      {
+        'id': 'expired',
+        'title': 'Auto-Expired',
+        'subtitle': 'Timed out without response',
+        'count': expiredList.length,
+        'icon': Icons.timer_off_rounded,
+        'color': const Color(0xFF64748B),
+        'bg': const Color(0xFFF8FAFC),
+        'bookings': expiredList,
+      },
+      {
+        'id': 'disputed',
+        'title': 'Disputed Sessions',
+        'subtitle': 'Under resolution review',
+        'count': disputedList.length,
+        'icon': Icons.gavel_rounded,
+        'color': disputedList.isNotEmpty ? const Color(0xFFDC2626) : const Color(0xFF94A3B8),
+        'bg': disputedList.isNotEmpty ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
+        'bookings': disputedList,
+      },
+    ];
+
     return Container(
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: AppTheme.cardBorderSubtle, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.analytics_rounded, color: AppTheme.primary, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Booking Breakdown & History',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Tap any category to view individual bookings',
+                          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'Total: ${totalReceivedList.length}',
+                    style: const TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: AppTheme.cardBorderSubtle),
+
+          // Accordion Item List (Only 1 item expanded at a time)
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const Divider(height: 1, indent: 20, endIndent: 20, color: AppTheme.cardBorderSubtle),
+            itemBuilder: (context, index) {
+              final cat = categories[index];
+              final catId = cat['id'] as String;
+              final isExpanded = _expandedCategory == catId;
+              final Color catColor = cat['color'] as Color;
+              final Color catBg = cat['bg'] as Color;
+              final bookings = cat['bookings'] as List<Booking>;
+              final count = cat['count'] as int;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        // If user clicks the already expanded category, collapse it.
+                        // If they click another category, collapse previous and expand the new one.
+                        if (_expandedCategory == catId) {
+                          _expandedCategory = null;
+                        } else {
+                          _expandedCategory = catId;
+                        }
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: catBg,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: catColor.withValues(alpha: 0.25)),
+                            ),
+                            child: Icon(cat['icon'] as IconData, color: catColor, size: 20),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cat['title'] as String,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: isExpanded ? FontWeight.w800 : FontWeight.w700,
+                                    color: isExpanded ? catColor : const Color(0xFF1E293B),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  cat['subtitle'] as String,
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: isExpanded ? catColor : catBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: catColor.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: isExpanded ? Colors.white : catColor,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AnimatedRotation(
+                            duration: const Duration(milliseconds: 200),
+                            turns: isExpanded ? 0.5 : 0.0,
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: isExpanded ? catColor : const Color(0xFF94A3B8),
+                              size: 22,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Expandable Details View
+                  if (isExpanded)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                      color: const Color(0xFFF8FAFC),
+                      child: bookings.isEmpty
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              alignment: Alignment.center,
+                              child: Text(
+                                'No bookings in ${cat['title']}',
+                                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: bookings.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 8),
+                              itemBuilder: (context, bIdx) {
+                                final b = bookings[bIdx];
+                                return _buildBookingDetailCard(b, catColor);
+                              },
+                            ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBookingDetailCard(Booking b, Color accentColor) {
+    // Format date & time nicely
+    final dt = b.dateTime.toLocal();
+    final dateStr = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} at ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.cardBorderSubtle),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -621,121 +1003,109 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.analytics_rounded, color: AppTheme.primary, size: 20),
-                  SizedBox(width: 8),
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: accentColor.withValues(alpha: 0.12),
+                    child: Text(
+                      b.clientName.isNotEmpty ? b.clientName[0].toUpperCase() : 'C',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accentColor),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    'Booking Breakdown & History',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    b.clientName,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                   ),
                 ],
               ),
+              Text(
+                '₹${b.totalAmount.toInt()}',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.category_rounded, size: 13, color: Color(0xFF64748B)),
+              const SizedBox(width: 4),
+              Text(
+                '${b.activity} (${b.durationHours} hrs)',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF475569), fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              const Icon(Icons.place_outlined, size: 13, color: Color(0xFF64748B)),
+              const SizedBox(width: 4),
+              Text(
+                b.city.isNotEmpty ? b.city : 'In Person',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF94A3B8)),
+              const SizedBox(width: 4),
+              Text(
+                dateStr,
+                style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+              ),
+              const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  color: accentColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  'Total: $totalReceived',
-                  style: const TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.w800),
+                  b.status.name.toUpperCase(),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: accentColor),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-
-          // 2x3 Grid of Booking Metrics
-          GridView.count(
-            crossAxisCount: 3,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.15,
-            children: [
-              _buildStatTile(
-                label: 'Total Received',
-                value: '$totalReceived',
-                icon: Icons.inbox_rounded,
-                color: const Color(0xFF3B82F6),
+          if (b.status == BookingStatus.cancelled) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFFECACA)),
               ),
-              _buildStatTile(
-                label: 'Completed',
-                value: '$completed',
-                icon: Icons.check_circle_rounded,
-                color: const Color(0xFF10B981),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFFDC2626)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      b.cancelledByUserId == b.buddyId
+                          ? 'Cancelled by You (Companion)${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}'
+                          : 'Cancelled by Client (${b.clientName})${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF991B1B), fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
               ),
-              _buildStatTile(
-                label: 'Pending',
-                value: '$pending',
-                icon: Icons.hourglass_top_rounded,
-                color: const Color(0xFFF59E0B),
-              ),
-              _buildStatTile(
-                label: 'Cancelled',
-                value: '$cancelled',
-                icon: Icons.cancel_rounded,
-                color: const Color(0xFFEF4444),
-              ),
-              _buildStatTile(
-                label: 'Auto-Expired',
-                value: '$expired',
-                icon: Icons.timer_off_rounded,
-                color: const Color(0xFF6B7280),
-              ),
-              _buildStatTile(
-                label: 'Disputed',
-                value: '$disputed',
-                icon: Icons.gavel_rounded,
-                color: disputed > 0 ? const Color(0xFFDC2626) : const Color(0xFF9CA3AF),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatTile({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: color,
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+          ] else if (b.cancellationReason.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: AppTheme.cardBorderSubtle),
+              ),
+              child: Text(
+                'Note: ${b.cancellationReason}',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontStyle: FontStyle.italic),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

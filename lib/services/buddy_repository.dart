@@ -581,6 +581,53 @@ class BuddyRepository extends ChangeNotifier {
     }
   }
 
+  /// Companion proposes a new time for a pending booking
+  Future<void> rescheduleBooking(String bookingId, DateTime newDateTime, {required String suggestedByUserId}) async {
+    final idx = _bookings.indexWhere((b) => b.id == bookingId);
+    if (idx >= 0) {
+      final old = _bookings[idx];
+      final updated = Booking(
+        id: old.id,
+        clientId: old.clientId,
+        clientName: old.clientName,
+        buddyId: old.buddyId,
+        buddyName: old.buddyName,
+        activity: old.activity,
+        city: old.city,
+        dateTime: newDateTime,
+        durationHours: old.durationHours,
+        hourlyRate: old.hourlyRate,
+        totalAmount: old.totalAmount,
+        meetingLocation: old.meetingLocation,
+        notes: old.notes.isNotEmpty ? '${old.notes} (Time updated by ${old.buddyName})' : 'Time updated by ${old.buddyName}',
+        status: BookingStatus.pending,
+        startPin: old.startPin,
+        endPin: old.endPin,
+        startedAt: old.startedAt,
+        completedAt: old.completedAt,
+        paymentStatus: old.paymentStatus,
+        createdAt: DateTime.now(), // Reset response window timer for client & companion
+      );
+
+      _bookings[idx] = updated;
+      await _saveBookings();
+      notifyListeners();
+
+      // Notify Client about proposed alternate time
+      final formattedTime = '${newDateTime.day}/${newDateTime.month} at ${newDateTime.hour.toString().padLeft(2, '0')}:${newDateTime.minute.toString().padLeft(2, '0')}';
+      await NotificationService.instance.send(
+        recipientId: old.clientId,
+        senderId: old.buddyId,
+        senderName: old.buddyName,
+        bookingId: old.id,
+        title: 'Alternate Time Proposed 🕒',
+        message: '${old.buddyName} suggested a new time for your meetup: $formattedTime. Please check your bookings.',
+        type: 'booking_rescheduled',
+        currentUserId: suggestedByUserId,
+      );
+    }
+  }
+
   /// Update booking status (e.g. pending -> confirmed, inProgress, completed, cancelled, disputed)
   Future<void> updateBookingStatus(
     String bookingId,

@@ -205,6 +205,120 @@ class MyBookingsScreen extends StatelessWidget {
     );
   }
 
+  static Future<void> _showSuggestNewTimeDialog(BuildContext context, Booking booking) async {
+    DateTime suggestedDate = booking.dateTime;
+    TimeOfDay suggestedTime = TimeOfDay.fromDateTime(booking.dateTime.add(const Duration(hours: 2)));
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: const Row(
+                children: [
+                  Icon(Icons.edit_calendar_rounded, color: Color(0xFFD97706), size: 22),
+                  SizedBox(width: 8),
+                  Text('Suggest New Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Busy or unavailable at the requested time? Propose an alternate slot to ${booking.clientName}:',
+                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final now = DateTime.now();
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: suggestedDate,
+                              firstDate: now,
+                              lastDate: now.add(const Duration(days: 30)),
+                            );
+                            if (picked != null) {
+                              setState(() => suggestedDate = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.calendar_today_rounded, size: 15),
+                          label: Text('${suggestedDate.day}/${suggestedDate.month}/${suggestedDate.year}'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: suggestedTime,
+                            );
+                            if (picked != null) {
+                              setState(() => suggestedTime = picked);
+                            }
+                          },
+                          icon: const Icon(Icons.schedule_rounded, size: 15),
+                          label: Text(suggestedTime.format(ctx)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () async {
+                    Navigator.of(ctx).pop();
+                    final newDateTime = DateTime(
+                      suggestedDate.year,
+                      suggestedDate.month,
+                      suggestedDate.day,
+                      suggestedTime.hour,
+                      suggestedTime.minute,
+                    );
+
+                    // Update booking date & send notification to client
+                    await BuddyRepository.instance.rescheduleBooking(
+                      booking.id,
+                      newDateTime,
+                      suggestedByUserId: BuddyRepository.instance.currentUser?.id ?? '',
+                    );
+
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Alternate time proposed to ${booking.clientName}!'),
+                          backgroundColor: AppTheme.success,
+                        ),
+                      );
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Send New Time'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   static Future<void> _confirmCancelBooking(BuildContext context, Booking booking) async {
     final currentUid = BuddyRepository.instance.currentUser?.id;
     final isBuddy = currentUid == booking.buddyId;
@@ -606,6 +720,99 @@ class MyBookingsScreen extends StatelessWidget {
                   if (b.status == BookingStatus.inProgress)
                     MeetupSessionTimerCard(booking: b),
 
+                  // Prominent Cancellation Notice identifying who cancelled to avoid misunderstanding
+                  if (b.status == BookingStatus.cancelled) ...[
+                    Builder(
+                      builder: (context) {
+                        final currentUid = repo.currentUser?.id;
+                        final wasCancelledByBuddy = b.cancelledByUserId.isNotEmpty
+                            ? (b.cancelledByUserId == b.buddyId)
+                            : false;
+                        final wasCancelledByClient = b.cancelledByUserId.isNotEmpty
+                            ? (b.cancelledByUserId == b.clientId)
+                            : false;
+
+                        String cancelledByName;
+                        String roleTag;
+                        if (wasCancelledByBuddy) {
+                          cancelledByName = b.buddyName;
+                          roleTag = 'Companion';
+                        } else if (wasCancelledByClient) {
+                          cancelledByName = b.clientName;
+                          roleTag = 'Client';
+                        } else {
+                          cancelledByName = 'Participant';
+                          roleTag = 'Booking';
+                        }
+
+                        final bool isCurrentUserCanceller = currentUid != null && currentUid == b.cancelledByUserId;
+
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xFFFECACA), width: 1.2),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(Icons.cancel_outlined, size: 18, color: Color(0xFFDC2626)),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Text(
+                                          isCurrentUserCanceller
+                                              ? 'Cancelled by You ($roleTag)'
+                                              : 'Cancelled by $cancelledByName ($roleTag)',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 13,
+                                            color: Color(0xFF991B1B),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isCurrentUserCanceller
+                                          ? 'You cancelled this booking request.'
+                                          : '$cancelledByName initiated cancellation for this session.',
+                                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
+                                    ),
+                                    if (b.cancellationReason.trim().isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Reason: "${b.cancellationReason.trim()}"',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF7F1D1D),
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+
                   // 2. Start PIN Display for the Client when Confirmed
                   if (repo.currentUser != null && repo.currentUser!.id == b.clientId && b.status == BookingStatus.confirmed) ...[
                     Container(
@@ -791,7 +998,21 @@ class MyBookingsScreen extends StatelessWidget {
                             },
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _showSuggestNewTimeDialog(context, b),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFD97706),
+                              side: const BorderSide(color: Color(0xFFF59E0B)),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.edit_calendar_rounded, size: 15),
+                            label: const Text('Suggest Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: _DeclineSlotButton(
                             bookingId: b.id,

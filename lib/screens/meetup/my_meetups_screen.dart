@@ -732,17 +732,14 @@ class MyMeetupsScreen extends StatelessWidget {
                             ? (b.cancelledByUserId == b.clientId)
                             : false;
 
-                        String cancelledByName;
-                        String roleTag;
+                        String otherPartyName;
                         if (wasCancelledByBuddy) {
-                          cancelledByName = b.buddyName;
-                          roleTag = 'Companion';
+                          otherPartyName = b.buddyName;
                         } else if (wasCancelledByClient) {
-                          cancelledByName = b.clientName;
-                          roleTag = 'Client';
+                          otherPartyName = b.clientName;
                         } else {
-                          cancelledByName = 'Participant';
-                          roleTag = 'meetup';
+                          // Fallback to the other participant's name relative to the current user
+                          otherPartyName = (currentUid == b.clientId) ? b.buddyName : b.clientName;
                         }
 
                         final bool isCurrentUserCanceller = currentUid != null && currentUid == b.cancelledByUserId;
@@ -775,8 +772,8 @@ class MyMeetupsScreen extends StatelessWidget {
                                       children: [
                                         Text(
                                           isCurrentUserCanceller
-                                              ? 'Cancelled by You ($roleTag)'
-                                              : 'Cancelled by $cancelledByName ($roleTag)',
+                                              ? 'Cancelled by You'
+                                              : 'Cancelled by $otherPartyName',
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
@@ -789,7 +786,7 @@ class MyMeetupsScreen extends StatelessWidget {
                                     Text(
                                       isCurrentUserCanceller
                                           ? 'You cancelled this meetup request.'
-                                          : '$cancelledByName initiated cancellation for this session.',
+                                          : '$otherPartyName cancelled this meetup request.',
                                       style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
                                     ),
                                     if (b.cancellationReason.trim().isNotEmpty) ...[

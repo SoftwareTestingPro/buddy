@@ -112,7 +112,13 @@ class Meetup {
       clientName: json['clientName'] as String? ?? json['client_name'] as String? ?? 'Client',
       buddyId: json['buddyId'] as String? ?? json['buddy_id'] as String? ?? '',
       buddyName: json['buddyName'] as String? ?? json['buddy_name'] as String? ?? 'Buddy',
-      activity: json['activity'] as String? ?? 'Hangout',
+      activity: () {
+        final rawActivity = json['activity'] as String? ?? 'Hangout';
+        if (rawActivity.trim().toLowerCase() == 'shopping assistant') {
+          return 'Shopping Buddy';
+        }
+        return rawActivity;
+      }(),
       city: json['city'] as String? ?? '',
       dateTime: DateTime.parse((json['dateTime'] ?? json['date_time']) as String),
       durationHours: (json['durationHours'] ?? json['duration_hours']) as int? ?? 2,

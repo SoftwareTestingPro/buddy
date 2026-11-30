@@ -1518,7 +1518,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                         onTap: () => _openBuddyDetail(buddy),
-                        onBook: () => _openMeetupDirect(buddy),
+                        onRequestMeetup: () => _openMeetupDirect(buddy),
                       );
                     }),
                   const SizedBox(height: 40),

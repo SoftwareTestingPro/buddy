@@ -291,6 +291,10 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                       ),
                       const SizedBox(height: 28),
 
+                      // Availability Schedule Card
+                      _buildAvailabilityCard(context),
+                      const SizedBox(height: 28),
+
                       // Activities Tags
                       Text(
                         'Open for Activities',
@@ -443,7 +447,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
                       icon: const Icon(Icons.handshake_outlined, size: 18),
-                      label: const Text('Schedule Meetup', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: const Text('Request Meetup', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   );
                 },
@@ -635,6 +639,81 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
           ],
         );
       },
+    );
+  }
+
+  Widget _buildAvailabilityCard(BuildContext context) {
+    final startH = buddy.availabilityStartHour;
+    final endH = buddy.availabilityEndHour;
+
+    final startSuffix = startH >= 12 ? 'PM' : 'AM';
+    final startH12 = startH == 0 ? 12 : (startH > 12 ? startH - 12 : startH);
+    final endSuffix = endH >= 12 ? 'PM' : 'AM';
+    final endH12 = endH == 0 ? 12 : (endH > 12 ? endH - 12 : endH);
+
+    const dayLabels = {
+      1: 'Mon',
+      2: 'Tue',
+      3: 'Wed',
+      4: 'Thu',
+      5: 'Fri',
+      6: 'Sat',
+      7: 'Sun',
+    };
+
+    final days = buddy.availableDays.toList()..sort();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFBBF7D0), width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.access_time_filled_rounded, size: 18, color: Color(0xFF15803D)),
+              const SizedBox(width: 8),
+              Text(
+                'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Color(0xFF166534)),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCFCE7),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'Verified Hours',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF15803D)),
+              const SizedBox(width: 6),
+              const Text(
+                'Available Days: ',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF166534)),
+              ),
+              Expanded(
+                child: Text(
+                  days.isNotEmpty ? days.map((d) => dayLabels[d] ?? '').join(', ') : 'All Days',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

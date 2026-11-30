@@ -1097,8 +1097,8 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                   Expanded(
                     child: Text(
                       b.cancelledByUserId == b.buddyId
-                          ? 'Cancelled by You (Companion)${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}'
-                          : 'Cancelled by Client (${b.clientName})${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}',
+                          ? 'Cancelled by You${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}'
+                          : 'Cancelled by ${b.clientName}${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}',
                       style: const TextStyle(fontSize: 11, color: Color(0xFF991B1B), fontWeight: FontWeight.w600),
                     ),
                   ),

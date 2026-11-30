@@ -63,6 +63,9 @@ class SupabaseService {
             'upiId': row['upi_id'] ?? '',
             'walletBalance': (row['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
             'escrowBalance': (row['escrow_balance'] as num?)?.toDouble() ?? 0.0,
+            'availabilityStartHour': (row['availability_start_hour'] as num?)?.toInt() ?? 10,
+            'availabilityEndHour': (row['availability_end_hour'] as num?)?.toInt() ?? 22,
+            'availableDays': (row['available_days'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? const [1, 2, 3, 4, 5, 6, 7],
           });
         }
       } else {
@@ -108,6 +111,9 @@ class SupabaseService {
             'upiId': row['upi_id'] ?? '',
             'walletBalance': (row['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
             'escrowBalance': (row['escrow_balance'] as num?)?.toDouble() ?? 0.0,
+            'availabilityStartHour': (row['availability_start_hour'] as num?)?.toInt() ?? 10,
+            'availabilityEndHour': (row['availability_end_hour'] as num?)?.toInt() ?? 22,
+            'availableDays': (row['available_days'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? const [1, 2, 3, 4, 5, 6, 7],
           });
         }).toList();
       } else {
@@ -149,6 +155,9 @@ class SupabaseService {
         'upi_id': profile.upiId,
         'wallet_balance': profile.walletBalance,
         'escrow_balance': profile.escrowBalance,
+        'availability_start_hour': profile.availabilityStartHour,
+        'availability_end_hour': profile.availabilityEndHour,
+        'available_days': profile.availableDays,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
 

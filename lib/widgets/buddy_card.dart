@@ -15,7 +15,7 @@ class BuddyCard extends StatelessWidget {
   final List<String> categories;
   final bool isWishlisted;
   final VoidCallback onTap;
-  final VoidCallback onBook;
+  final VoidCallback onRequestMeetup;
   final VoidCallback? onToggleWishlist;
 
   const BuddyCard({
@@ -32,7 +32,7 @@ class BuddyCard extends StatelessWidget {
     required this.categories,
     this.isWishlisted = false,
     required this.onTap,
-    required this.onBook,
+    required this.onRequestMeetup,
     this.onToggleWishlist,
   });
 
@@ -337,16 +337,16 @@ class BuddyCard extends StatelessWidget {
                             ],
                           ),
                           child: ElevatedButton(
-                            onPressed: onBook,
+                            onPressed: onRequestMeetup,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Schedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                            child: const Text('Request Meetup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],

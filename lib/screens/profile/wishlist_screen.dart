@@ -97,7 +97,7 @@ class WishlistScreen extends StatelessWidget {
                     ),
                   );
                 },
-                onBook: () {
+                onRequestMeetup: () {
                   showModalBottomSheet(
                     context: context,
                     isScrollControlled: true,

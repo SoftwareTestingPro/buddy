@@ -195,7 +195,11 @@ class UserProfile {
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
       totalReviews: json['totalReviews'] as int? ?? 0,
       isVerified: json['isVerified'] as bool? ?? false,
-      categories: (json['categories'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      categories: ((json['categories'] as List<dynamic>?)?.map((e) {
+            final cat = e.toString().trim();
+            if (cat.toLowerCase() == 'shopping assistant') return 'Shopping Buddy';
+            return cat;
+          }).toList() ?? []),
       languages: (json['languages'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? ['English'],
       completedMeetups: (json['completedMeetups'] ?? json['completed_meetups']) as int? ?? 0,
       activePlanId: json['activePlanId'] as String? ?? 'starter',

@@ -1,4 +1,4 @@
-enum BookingStatus { pending, confirmed, inProgress, completed, cancelled, disputed }
+enum BookingStatus { pending, confirmed, inProgress, completed, cancelled, disputed, expired }
 
 class Booking {
   final String id;
@@ -20,6 +20,11 @@ class Booking {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final String paymentStatus; // 'escrow_held', 'released_to_buddy', 'refunded_to_client', 'dispute_held'
+  final String cancelledByUserId;
+  final String cancellationReason;
+  final double penaltyAmount; // Penalty charged to whoever flaked (User1 or User2)
+  final double penaltyRecovered; // Penalty deducted during subsequent booking payout
+  final DateTime createdAt;
 
   Booking({
     required this.id,
@@ -41,7 +46,38 @@ class Booking {
     this.startedAt,
     this.completedAt,
     this.paymentStatus = 'escrow_held',
-  });
+    this.cancelledByUserId = '',
+    this.cancellationReason = '',
+    this.penaltyAmount = 0.0,
+    this.penaltyRecovered = 0.0,
+    DateTime? createdAt,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  /// Calculates the dynamic auto-expiry deadline for pending requests:
+  /// Ensures companion (User 2) is ALWAYS guaranteed at least a 20-minute response window
+  /// from the moment the booking is placed, while never expiring later than the meetup time.
+  ///
+  /// Formula:
+  /// - Standard cutoff: 2 hours prior to scheduled meetup (`dateTime - 2 hours`).
+  /// - Guaranteed floor: At least 20 minutes from booking placement (`createdAt + 20 minutes`).
+  /// - Whichever gives companion MORE time to respond is chosen, capped at the actual meetup start time.
+  DateTime get autoExpiryDeadline {
+    final standardDeadline = dateTime.subtract(const Duration(hours: 2));
+    final guaranteedMinimumDeadline = createdAt.add(const Duration(minutes: 20));
+
+    // Pick the later deadline so User 2 is guaranteed at least 20 mins to see and respond
+    final effectiveDeadline = standardDeadline.isAfter(guaranteedMinimumDeadline)
+        ? standardDeadline
+        : guaranteedMinimumDeadline;
+
+    // Never allow expiry after the meetup has actually started
+    return effectiveDeadline.isBefore(dateTime) ? effectiveDeadline : dateTime;
+  }
+
+  /// Whether this booking had to use the guaranteed minimum window (< 140 min lead time)
+  bool get isShortNoticeOrBoundaryBooking {
+    return dateTime.difference(createdAt).inMinutes < 140;
+  }
 
   Map<String, dynamic> toJson() {
     return {
@@ -64,6 +100,11 @@ class Booking {
       'startedAt': startedAt?.toIso8601String(),
       'completedAt': completedAt?.toIso8601String(),
       'paymentStatus': paymentStatus,
+      'cancelledByUserId': cancelledByUserId,
+      'cancellationReason': cancellationReason,
+      'penaltyAmount': penaltyAmount,
+      'penaltyRecovered': penaltyRecovered,
+      'createdAt': createdAt.toIso8601String(),
     };
   }
 
@@ -93,6 +134,11 @@ class Booking {
       startedAt: (json['startedAt'] ?? json['started_at']) != null ? DateTime.tryParse((json['startedAt'] ?? json['started_at']) as String) : null,
       completedAt: (json['completedAt'] ?? json['completed_at']) != null ? DateTime.tryParse((json['completedAt'] ?? json['completed_at']) as String) : null,
       paymentStatus: (json['paymentStatus'] ?? json['payment_status']) as String? ?? 'escrow_held',
+      cancelledByUserId: json['cancelledByUserId'] as String? ?? json['cancelled_by_user_id'] as String? ?? '',
+      cancellationReason: json['cancellationReason'] as String? ?? json['cancellation_reason'] as String? ?? '',
+      penaltyAmount: (json['penaltyAmount'] as num?)?.toDouble() ?? (json['penalty_amount'] as num?)?.toDouble() ?? 0.0,
+      penaltyRecovered: (json['penaltyRecovered'] as num?)?.toDouble() ?? (json['penalty_recovered'] as num?)?.toDouble() ?? 0.0,
+      createdAt: (json['createdAt'] ?? json['created_at']) != null ? DateTime.tryParse((json['createdAt'] ?? json['created_at']) as String) : null,
     );
   }
 }

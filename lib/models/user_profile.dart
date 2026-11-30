@@ -19,6 +19,7 @@ class UserProfile {
   final String upiId; // UPI VPA for receiving payouts (e.g. user@okhdfcbank)
   final double walletBalance; // Available funds for booking meetups or withdrawing
   final double escrowBalance; // Funds currently held in safety escrow during active bookings
+  final double penaltyDebt; // Unpaid cancellation penalty debt owed to the platform
 
   UserProfile({
     required this.id,
@@ -41,6 +42,7 @@ class UserProfile {
     this.upiId = '',
     this.walletBalance = 1500.0, // Default welcome balance for testing/simulation
     this.escrowBalance = 0.0,
+    this.penaltyDebt = 0.0,
   });
 
   bool get hasActivePlan => activePlanId != null && activePlanId!.isNotEmpty;
@@ -73,6 +75,7 @@ class UserProfile {
     String? upiId,
     double? walletBalance,
     double? escrowBalance,
+    double? penaltyDebt,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -95,6 +98,7 @@ class UserProfile {
       upiId: upiId ?? this.upiId,
       walletBalance: walletBalance ?? this.walletBalance,
       escrowBalance: escrowBalance ?? this.escrowBalance,
+      penaltyDebt: penaltyDebt ?? this.penaltyDebt,
     );
   }
 
@@ -120,6 +124,7 @@ class UserProfile {
       'upiId': upiId,
       'walletBalance': walletBalance,
       'escrowBalance': escrowBalance,
+      'penaltyDebt': penaltyDebt,
     };
   }
 
@@ -145,6 +150,7 @@ class UserProfile {
       upiId: json['upiId'] as String? ?? json['upi_id'] as String? ?? '',
       walletBalance: (json['walletBalance'] as num?)?.toDouble() ?? (json['wallet_balance'] as num?)?.toDouble() ?? 1500.0,
       escrowBalance: (json['escrowBalance'] as num?)?.toDouble() ?? (json['escrow_balance'] as num?)?.toDouble() ?? 0.0,
+      penaltyDebt: (json['penaltyDebt'] as num?)?.toDouble() ?? (json['penalty_debt'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

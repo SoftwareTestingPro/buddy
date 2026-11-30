@@ -245,6 +245,10 @@ class BuddyRepository extends ChangeNotifier {
             _bookings.add(rb);
           }
         }
+
+        // Check for any pending bookings that reached within 2 hours of meetup time and auto-expire them
+        await _checkAndExpirePendingBookings();
+
         await _saveBookings();
         notifyListeners();
       }
@@ -553,6 +557,30 @@ class BuddyRepository extends ChangeNotifier {
     return booking;
   }
 
+  /// Check all bookings in memory and auto-expire any pending request:
+  /// - Normal booking (> 2 hrs notice): Expires 2 hours prior to scheduled meetup.
+  /// - Short-notice / last-minute booking (<= 2 hrs notice): Companion gets 20 mins from booking placement to confirm.
+  Future<void> _checkAndExpirePendingBookings() async {
+    final now = DateTime.now();
+    final toExpire = _bookings.where((b) {
+      if (b.status != BookingStatus.pending) return false;
+      // Auto-expires once the current time has passed its autoExpiryDeadline
+      return now.isAfter(b.autoExpiryDeadline);
+    }).toList();
+
+    for (final b in toExpire) {
+      final reason = b.isShortNoticeOrBoundaryBooking
+          ? 'Auto-expired: Companion did not confirm within the guaranteed 20-minute response window.'
+          : 'Auto-expired: Companion did not confirm 2 hours prior to scheduled meetup.';
+
+      await updateBookingStatus(
+        b.id,
+        BookingStatus.expired,
+        cancellationReason: reason,
+      );
+    }
+  }
+
   /// Update booking status (e.g. pending -> confirmed, inProgress, completed, cancelled, disputed)
   Future<void> updateBookingStatus(
     String bookingId,
@@ -561,6 +589,7 @@ class BuddyRepository extends ChangeNotifier {
     DateTime? completedAt,
     String? endPin,
     String? cancelledByUserId,
+    String? cancellationReason,
   }) async {
     final idx = _bookings.indexWhere((b) => b.id == bookingId);
     if (idx >= 0) {
@@ -568,12 +597,205 @@ class BuddyRepository extends ChangeNotifier {
       final isStatusTransition = old.status != newStatus;
 
       String newPaymentStatus = old.paymentStatus;
+      double penaltyAmount = 0.0;
+      double penaltyRecovered = 0.0;
+      final cancellerId = cancelledByUserId ?? _currentUser?.id ?? '';
+      final isCancelledByBuddy = cancellerId == old.buddyId;
+      final hoursUntilMeetup = old.dateTime.difference(DateTime.now()).inHours;
+
       if (newStatus == BookingStatus.completed) {
         newPaymentStatus = 'released_to_buddy';
+      } else if (newStatus == BookingStatus.expired) {
+        newPaymentStatus = 'refunded_to_client';
       } else if (newStatus == BookingStatus.cancelled) {
         newPaymentStatus = 'refunded_to_client';
+
+        if (isCancelledByBuddy) {
+          // Buddy cancelled a session
+          if (old.status == BookingStatus.confirmed) {
+            if (hoursUntilMeetup < 2) {
+              // Last-minute cancel by companion (< 2 hours)
+              penaltyAmount = 150.0;
+            } else {
+              // Early cancel after confirmation (> 2 hours)
+              penaltyAmount = 50.0;
+            }
+          }
+        } else {
+          // Client cancelled
+          if (old.status == BookingStatus.pending) {
+            // Client cancels pending request before buddy responds: 100% full refund, 0 penalty
+            penaltyAmount = 0.0;
+          } else if (hoursUntilMeetup < 2) {
+            // Client late cancellation (< 2 hours): 30% penalty
+            penaltyAmount = (old.totalAmount * 0.30).roundToDouble();
+          } else {
+            // Client early cancellation (> 2 hours): 5% admin/gateway fee
+            penaltyAmount = (old.totalAmount * 0.05).roundToDouble();
+          }
+        }
       } else if (newStatus == BookingStatus.disputed) {
         newPaymentStatus = 'dispute_held';
+      }
+
+      // Handle Escrow Accounting Transitions:
+      if (isStatusTransition) {
+        // 0. If Booking Auto-Expired (Buddy took no action 2 hours prior to schedule): 100% full refund to Client
+        if (newStatus == BookingStatus.expired) {
+          if (_currentUser != null && _currentUser!.id == old.clientId) {
+            final newWallet = _currentUser!.walletBalance + old.totalAmount;
+            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+            _currentUser = _currentUser!.copyWith(
+              walletBalance: newWallet,
+              escrowBalance: newEscrow,
+            );
+            await _saveUserSession();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              walletBalance: newWallet,
+              escrowBalance: newEscrow,
+            );
+          }
+        }
+
+        // 1. If Booking Cancelled
+        if (newStatus == BookingStatus.cancelled) {
+          if (isCancelledByBuddy) {
+            // Client gets 100% full refund + bonus compensation credit if cancelled last-minute (< 2 hours)
+            final double clientCompensation = (old.status == BookingStatus.confirmed && hoursUntilMeetup < 2) ? 50.0 : 0.0;
+            final double totalRefundAndCredit = old.totalAmount + clientCompensation;
+
+            if (_currentUser != null && _currentUser!.id == old.clientId) {
+              final newWallet = _currentUser!.walletBalance + totalRefundAndCredit;
+              final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+              _currentUser = _currentUser!.copyWith(
+                walletBalance: newWallet,
+                escrowBalance: newEscrow,
+              );
+              await _saveUserSession();
+              await SupabaseService.instance.updateProfileStats(
+                _currentUser!.id,
+                walletBalance: newWallet,
+                escrowBalance: newEscrow,
+              );
+            } else {
+              // Client is remote: credit client's profile in Supabase
+              final clientProfile = _buddies.firstWhere(
+                (b) => b.id == old.clientId,
+                orElse: () => UserProfile(id: old.clientId, fullName: old.clientName, email: '', phoneNumber: ''),
+              );
+              final newClientWallet = clientProfile.walletBalance + totalRefundAndCredit;
+              final newClientEscrow = (clientProfile.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+              await SupabaseService.instance.updateProfileStats(
+                old.clientId,
+                walletBalance: newClientWallet,
+                escrowBalance: newClientEscrow,
+              );
+            }
+
+            // Buddy gets penalty debt assigned to their account to be deducted from next payout
+            if (penaltyAmount > 0) {
+              if (_currentUser != null && _currentUser!.id == old.buddyId) {
+                final newDebt = _currentUser!.penaltyDebt + penaltyAmount;
+                _currentUser = _currentUser!.copyWith(penaltyDebt: newDebt);
+                await _saveUserSession();
+                await SupabaseService.instance.updateProfileStats(
+                  _currentUser!.id,
+                  penaltyDebt: newDebt,
+                );
+              } else {
+                // Update remote companion's penalty debt in Supabase
+                final buddyProfile = _buddies.firstWhere(
+                  (b) => b.id == old.buddyId,
+                  orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
+                );
+                final newDebt = buddyProfile.penaltyDebt + penaltyAmount;
+                await SupabaseService.instance.updateProfileStats(
+                  old.buddyId,
+                  penaltyDebt: newDebt,
+                );
+              }
+            }
+          } else {
+            // Client cancelled: refund totalAmount minus client penalty
+            final refundToClient = (old.totalAmount - penaltyAmount).clamp(0.0, double.infinity);
+            if (_currentUser != null && _currentUser!.id == old.clientId) {
+              final newWallet = _currentUser!.walletBalance + refundToClient;
+              final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+              _currentUser = _currentUser!.copyWith(
+                walletBalance: newWallet,
+                escrowBalance: newEscrow,
+              );
+              await _saveUserSession();
+              await SupabaseService.instance.updateProfileStats(
+                _currentUser!.id,
+                walletBalance: newWallet,
+                escrowBalance: newEscrow,
+              );
+            }
+          }
+        }
+
+        // 2. If Booking Completed: Release Escrow to Buddy (minus 10% platform, 2% gateway, ₹2 UPI, AND any pending penalty debt)
+        if (newStatus == BookingStatus.completed) {
+          final platformFee = (old.totalAmount * 0.10).roundToDouble();
+          final gatewayFee = (old.totalAmount * 0.02).roundToDouble();
+          const upiFee = 2.0;
+
+          // Check if buddy has outstanding penalty debt from past cancellations
+          double outstandingDebt = 0.0;
+          if (_currentUser != null && _currentUser!.id == old.buddyId) {
+            outstandingDebt = _currentUser!.penaltyDebt;
+          } else {
+            final buddyProfile = _buddies.firstWhere(
+              (b) => b.id == old.buddyId,
+              orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
+            );
+            outstandingDebt = buddyProfile.penaltyDebt;
+          }
+
+          final preliminaryNet = (old.totalAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
+          penaltyRecovered = outstandingDebt > preliminaryNet ? preliminaryNet : outstandingDebt;
+          final netPayout = (preliminaryNet - penaltyRecovered).clamp(0.0, double.infinity);
+          final remainingDebt = (outstandingDebt - penaltyRecovered).clamp(0.0, double.infinity);
+
+          // Clear client escrow
+          if (_currentUser != null && _currentUser!.id == old.clientId) {
+            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
+            _currentUser = _currentUser!.copyWith(escrowBalance: newEscrow);
+            await _saveUserSession();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              escrowBalance: newEscrow,
+            );
+          }
+
+          // Credit Buddy wallet and clear recovered penalty debt
+          if (_currentUser != null && _currentUser!.id == old.buddyId) {
+            final newWallet = _currentUser!.walletBalance + netPayout;
+            _currentUser = _currentUser!.copyWith(
+              walletBalance: newWallet,
+              penaltyDebt: remainingDebt,
+            );
+            await _saveUserSession();
+            await SupabaseService.instance.updateProfileStats(
+              _currentUser!.id,
+              walletBalance: newWallet,
+              penaltyDebt: remainingDebt,
+            );
+          } else {
+            final buddyProfile = _buddies.firstWhere(
+              (b) => b.id == old.buddyId,
+              orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
+            );
+            final newBuddyWallet = buddyProfile.walletBalance + netPayout;
+            await SupabaseService.instance.updateProfileStats(
+              old.buddyId,
+              walletBalance: newBuddyWallet,
+              penaltyDebt: remainingDebt,
+            );
+          }
+        }
       }
 
       final updated = Booking(
@@ -596,72 +818,13 @@ class BuddyRepository extends ChangeNotifier {
         endPin: endPin ?? old.endPin,
         completedAt: completedAt ?? old.completedAt,
         paymentStatus: newPaymentStatus,
+        cancelledByUserId: cancellerId,
+        cancellationReason: cancellationReason ?? old.cancellationReason,
+        penaltyAmount: penaltyAmount > 0 ? penaltyAmount : old.penaltyAmount,
+        penaltyRecovered: penaltyRecovered > 0 ? penaltyRecovered : old.penaltyRecovered,
       );
       _bookings[idx] = updated;
       await _saveBookings();
-
-      // Handle Escrow Accounting Transitions:
-      if (isStatusTransition) {
-        // 1. If Booking Cancelled: Refund escrow amount back to Client's available wallet
-        if (newStatus == BookingStatus.cancelled) {
-          if (_currentUser != null && _currentUser!.id == old.clientId) {
-            final newWallet = _currentUser!.walletBalance + old.totalAmount;
-            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
-            _currentUser = _currentUser!.copyWith(
-              walletBalance: newWallet,
-              escrowBalance: newEscrow,
-            );
-            await _saveUserSession();
-            await SupabaseService.instance.updateProfileStats(
-              _currentUser!.id,
-              walletBalance: newWallet,
-              escrowBalance: newEscrow,
-            );
-          }
-        }
-
-        // 2. If Booking Completed: Release Escrow to Buddy (minus 10% platform fee, 2% gateway fee & ₹2 UPI fee) & clear Client's held escrow
-        if (newStatus == BookingStatus.completed) {
-          // Calculate realistic net payout for the companion:
-          // Gross - 10% platform fee - 2% payment gateway fee - ₹2 UPI payout fee
-          final platformFee = (old.totalAmount * 0.10).roundToDouble();
-          final gatewayFee = (old.totalAmount * 0.02).roundToDouble();
-          const upiFee = 2.0;
-          final netPayout = (old.totalAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
-
-          // If current logged-in user is the client who booked, clear their held escrow
-          if (_currentUser != null && _currentUser!.id == old.clientId) {
-            final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
-            _currentUser = _currentUser!.copyWith(escrowBalance: newEscrow);
-            await _saveUserSession();
-            await SupabaseService.instance.updateProfileStats(
-              _currentUser!.id,
-              escrowBalance: newEscrow,
-            );
-          }
-          // If current logged-in user is the buddy being booked, disburse net earnings directly to their wallet
-          if (_currentUser != null && _currentUser!.id == old.buddyId) {
-            final newWallet = _currentUser!.walletBalance + netPayout;
-            _currentUser = _currentUser!.copyWith(walletBalance: newWallet);
-            await _saveUserSession();
-            await SupabaseService.instance.updateProfileStats(
-              _currentUser!.id,
-              walletBalance: newWallet,
-            );
-          } else {
-            // Buddy is not the currently active device user: sync their profile balance in Supabase
-            final buddyProfile = _buddies.firstWhere(
-              (b) => b.id == old.buddyId,
-              orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
-            );
-            final newBuddyWallet = buddyProfile.walletBalance + netPayout;
-            await SupabaseService.instance.updateProfileStats(
-              old.buddyId,
-              walletBalance: newBuddyWallet,
-            );
-          }
-        }
-      }
 
       await SupabaseService.instance.updateBookingStatus(
         bookingId,
@@ -670,6 +833,10 @@ class BuddyRepository extends ChangeNotifier {
         completedAt: completedAt ?? old.completedAt,
         endPin: endPin ?? old.endPin,
         paymentStatus: newPaymentStatus,
+        cancelledByUserId: cancellerId,
+        cancellationReason: cancellationReason ?? old.cancellationReason,
+        penaltyAmount: penaltyAmount > 0 ? penaltyAmount : old.penaltyAmount,
+        penaltyRecovered: penaltyRecovered > 0 ? penaltyRecovered : old.penaltyRecovered,
       );
       notifyListeners();
 
@@ -679,6 +846,30 @@ class BuddyRepository extends ChangeNotifier {
       }
 
       final currentUid = _currentUser?.id;
+
+      // Scenario: Auto-Expired notification
+      if (newStatus == BookingStatus.expired) {
+        await NotificationService.instance.send(
+          recipientId: old.clientId,
+          senderId: old.buddyId,
+          senderName: old.buddyName,
+          bookingId: old.id,
+          title: 'Booking Request Expired ⌛',
+          message: 'Your booking request with ${old.buddyName} expired as it reached 2 hours prior to schedule without confirmation. 100% of your escrow (₹${old.totalAmount.toInt()}) has been refunded to your wallet.',
+          type: 'booking_expired',
+          currentUserId: currentUid,
+        );
+        await NotificationService.instance.send(
+          recipientId: old.buddyId,
+          senderId: old.clientId,
+          senderName: old.clientName,
+          bookingId: old.id,
+          title: 'Booking Request Expired ⌛',
+          message: 'The booking request from ${old.clientName} expired automatically because it was not confirmed 2 hours prior to meetup time.',
+          type: 'booking_expired',
+          currentUserId: currentUid,
+        );
+      }
 
       // Scenario 2: User1 receives notification when User2 accepts or declines
       if (newStatus == BookingStatus.confirmed) {
@@ -699,15 +890,20 @@ class BuddyRepository extends ChangeNotifier {
         final isCancelledByBuddy = (cancelledByUserId ?? currentUid) == old.buddyId;
 
         if (isCancelledByBuddy) {
+          final hoursUntilMeetup = old.dateTime.difference(DateTime.now()).inHours;
+          final isLastMinute = old.status == BookingStatus.confirmed && hoursUntilMeetup < 2;
+
           // Buddy declined or cancelled
-          // Notification to User1 (client): clearly mentions User2 cancelled
+          // Notification to User1 (client): clearly mentions User2 cancelled and any compensation bonus
           await NotificationService.instance.send(
             recipientId: old.clientId,
             senderId: old.buddyId,
             senderName: old.buddyName,
             bookingId: old.id,
-            title: 'Booking Cancelled ❌',
-            message: '${old.buddyName} has cancelled the booking with you.',
+            title: isLastMinute ? 'Booking Cancelled (₹50 Inconvenience Credit Added) 🎁' : 'Booking Cancelled ❌',
+            message: isLastMinute
+                ? '${old.buddyName} cancelled your confirmed session with less than 2 hours remaining. 100% of your escrow has been refunded plus ₹50 inconvenience credit added to your wallet!'
+                : '${old.buddyName} has cancelled the booking with you. 100% of your escrow has been refunded to your wallet.',
             type: 'booking_cancelled',
             currentUserId: currentUid,
           );

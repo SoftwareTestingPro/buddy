@@ -163,7 +163,7 @@ class SupabaseService {
     return false;
   }
 
-  /// Update profile stats (e.g. rating, total_reviews, completed_bookings, wallet_balance, escrow_balance, upi_id) in Supabase
+  /// Update profile stats (e.g. rating, total_reviews, completed_bookings, wallet_balance, escrow_balance, upi_id, penalty_debt) in Supabase
   Future<bool> updateProfileStats(
     String userId, {
     double? rating,
@@ -172,6 +172,7 @@ class SupabaseService {
     double? walletBalance,
     double? escrowBalance,
     String? upiId,
+    double? penaltyDebt,
   }) async {
     if (!isConfigured) return false;
 
@@ -184,6 +185,7 @@ class SupabaseService {
       if (walletBalance != null) payloadMap['wallet_balance'] = walletBalance;
       if (escrowBalance != null) payloadMap['escrow_balance'] = escrowBalance;
       if (upiId != null) payloadMap['upi_id'] = upiId;
+      if (penaltyDebt != null) payloadMap['penalty_debt'] = penaltyDebt;
       payloadMap['updated_at'] = DateTime.now().toUtc().toIso8601String();
 
       final response = await http.patch(url, headers: _headers, body: jsonEncode(payloadMap));
@@ -269,6 +271,10 @@ class SupabaseService {
     DateTime? completedAt,
     String? endPin,
     String? paymentStatus,
+    String? cancelledByUserId,
+    String? cancellationReason,
+    double? penaltyAmount,
+    double? penaltyRecovered,
   }) async {
     if (!isConfigured) return false;
 
@@ -286,6 +292,18 @@ class SupabaseService {
       }
       if (paymentStatus != null) {
         payloadMap['payment_status'] = paymentStatus;
+      }
+      if (cancelledByUserId != null) {
+        payloadMap['cancelled_by_user_id'] = cancelledByUserId;
+      }
+      if (cancellationReason != null) {
+        payloadMap['cancellation_reason'] = cancellationReason;
+      }
+      if (penaltyAmount != null) {
+        payloadMap['penalty_amount'] = penaltyAmount;
+      }
+      if (penaltyRecovered != null) {
+        payloadMap['penalty_recovered'] = penaltyRecovered;
       }
       final payload = jsonEncode(payloadMap);
 

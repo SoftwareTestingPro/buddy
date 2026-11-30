@@ -206,33 +206,122 @@ class MyBookingsScreen extends StatelessWidget {
   }
 
   static Future<void> _confirmCancelBooking(BuildContext context, Booking booking) async {
+    final currentUid = BuddyRepository.instance.currentUser?.id;
+    final isBuddy = currentUid == booking.buddyId;
+    final hoursUntil = booking.dateTime.difference(DateTime.now()).inHours;
+
+    String currentChargesSummary = '';
+    String policyRules = '';
+
+    if (isBuddy) {
+      // User 2 (Companion) Cancellation
+      if (booking.status == BookingStatus.pending) {
+        currentChargesSummary = 'Current Penalty: ₹0 (Request not confirmed yet)';
+        policyRules =
+            '• Pending Requests: Free to decline or cancel with 0 penalty.\n'
+            '• Confirmed (> 2 hours prior): ₹50 penalty debt applied to next payout.\n'
+            '• Confirmed (< 2 hours / last minute): ₹150 penalty debt applied to next payout.';
+      } else if (hoursUntil < 2) {
+        currentChargesSummary = '⚠️ Penalty to be charged: ₹150 (Last-minute cancellation)';
+        policyRules =
+            '• You are cancelling less than 2 hours before the meetup.\n'
+            '• A ₹150 penalty will be recorded and automatically deducted from your next session payout.\n'
+            '• Late cancellations negatively impact client meetup plans and partner rating.';
+      } else {
+        currentChargesSummary = '⚠️ Penalty to be charged: ₹50 (Early cancellation of confirmed session)';
+        policyRules =
+            '• You are cancelling more than 2 hours prior.\n'
+            '• A ₹50 penalty will be recorded and deducted from your next session payout.\n'
+            '• The slot will be released and marked as cancelled.';
+      }
+    } else {
+      // User 1 (Client) Cancellation
+      if (booking.status == BookingStatus.pending) {
+        currentChargesSummary = 'Current Deduction: ₹0 (100% Full Refund of ₹${booking.totalAmount.toInt()})';
+        policyRules =
+            '• Pending Requests: 100% full refund credited immediately.\n'
+            '• Confirmed (> 2 hours prior): 95% refund (5% gateway/admin fee).\n'
+            '• Confirmed (< 2 hours prior): 70% refund (30% late cancellation fee).';
+      } else if (hoursUntil < 2) {
+        final penalty = (booking.totalAmount * 0.30).roundToDouble();
+        final refund = (booking.totalAmount - penalty).clamp(0.0, double.infinity);
+        currentChargesSummary = '⚠️ Late Fee (30%): -₹${penalty.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
+        policyRules =
+            '• Cancelling within 2 hours of the scheduled meetup.\n'
+            '• 30% late fee applies to compensate your companion for holding their schedule.\n'
+            '• 70% (₹${refund.toInt()}) will be refunded to your wallet immediately.';
+      } else {
+        final fee = (booking.totalAmount * 0.05).roundToDouble();
+        final refund = (booking.totalAmount - fee).clamp(0.0, double.infinity);
+        currentChargesSummary = 'Processing Fee (5%): -₹${fee.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
+        policyRules =
+            '• Cancelling more than 2 hours prior.\n'
+            '• Standard 5% payment gateway processing fee applies.\n'
+            '• 95% (₹${refund.toInt()}) will be refunded to your wallet immediately.';
+      }
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Booking?'),
-        content: Text(
-          'Are you sure you want to cancel your hangout session with ${booking.buddyName} on '
-          '${booking.dateTime.day}/${booking.dateTime.month}/${booking.dateTime.year}?',
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 24),
+            const SizedBox(width: 8),
+            const Text('Cancel Booking?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Session on ${booking.dateTime.day}/${booking.dateTime.month}/${booking.dateTime.year} with ${isBuddy ? booking.clientName : booking.buddyName}:',
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.shade200),
+              ),
+              child: Text(
+                currentChargesSummary,
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.red.shade900),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Cancellation Rules & Policy:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF475569))),
+            const SizedBox(height: 4),
+            Text(
+              policyRules,
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.4),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep Booking'),
+            child: const Text('Keep Booking', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: Colors.red.shade700,
               foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Yes, Cancel Booking'),
+            child: const Text('Confirm Cancellation', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
     );
 
     if (confirmed == true && context.mounted) {
-      final currentUid = BuddyRepository.instance.currentUser?.id;
       await BuddyRepository.instance.updateBookingStatus(
         booking.id,
         BookingStatus.cancelled,
@@ -624,27 +713,66 @@ class MyBookingsScreen extends StatelessWidget {
                     ),
                   ],
 
-                  // 4. If the current logged in user is the buddy and status is pending, show Confirm & Decline actions
+                  // 4. If the current logged in user is the buddy and status is pending, show Confirm & Decline actions with Expiry Countdown
                   if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == BookingStatus.pending) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFFD97706)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${b.clientName} requested this session with you. Please confirm or decline based on your schedule.',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF92400E), fontWeight: FontWeight.w500),
-                            ),
+                    Builder(
+                      builder: (context) {
+                        final autoExpireAt = b.autoExpiryDeadline;
+                        final remaining = autoExpireAt.difference(DateTime.now());
+                        final remainingHours = remaining.inHours;
+                        final remainingMinutes = remaining.inMinutes % 60;
+                        final isShortNotice = b.isShortNoticeOrBoundaryBooking;
+
+                        final timerText = remaining.isNegative
+                            ? 'Expiring immediately'
+                            : (remainingHours > 0
+                                ? '$remainingHours hrs $remainingMinutes mins remaining'
+                                : '$remainingMinutes mins remaining');
+
+                        final deadlineLabel = isShortNotice
+                            ? '⚡ Guaranteed Response Window: $timerText'
+                            : 'Response Deadline: $timerText';
+
+                        final explanationText = isShortNotice
+                            ? 'Short notice or near cutoff: You have a guaranteed 20-minute window to review and confirm. Otherwise, this request will automatically expire.'
+                            : 'Must confirm by ${autoExpireAt.hour.toString().padLeft(2, '0')}:${autoExpireAt.minute.toString().padLeft(2, '0')} (2 hours prior to meetup). Otherwise, this request will automatically expire.';
+
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: isShortNotice ? const Color(0xFFFFFBEB) : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: isShortNotice ? const Color(0xFFFCD34D) : const Color(0xFFFDE68A)),
                           ),
-                        ],
-                      ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    isShortNotice ? Icons.bolt_rounded : Icons.timer_outlined,
+                                    size: 16,
+                                    color: const Color(0xFFD97706),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      deadlineLabel,
+                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFFB45309)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                explanationText,
+                                style: const TextStyle(fontSize: 11.5, color: Color(0xFF92400E), height: 1.3),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     Row(
                       children: [
@@ -743,7 +871,9 @@ class MyBookingsScreen extends StatelessWidget {
                                   child: Text(
                                     isCompleted
                                         ? 'Settled'
-                                        : (b.status == BookingStatus.cancelled ? 'Refunded' : 'Held in Escrow'),
+                                      : (b.status == BookingStatus.cancelled
+                                          ? (b.penaltyAmount > 0 ? 'Cancelled (Penalty ₹${b.penaltyAmount.toInt()})' : 'Refunded')
+                                          : 'Held in Escrow'),
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w700,
@@ -810,6 +940,44 @@ class MyBookingsScreen extends StatelessWidget {
                                   ),
                                 ],
                               ),
+                              if (b.penaltyRecovered > 0) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.warning_amber_rounded, size: 14, color: Color(0xFFDC2626)),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Prior Penalty Deducted:',
+                                          style: TextStyle(fontSize: 11.5, color: Color(0xFFDC2626), fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
+                                    Text(
+                                      '- ₹${b.penaltyRecovered.toInt()}',
+                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
+                                    ),
+                                  ],
+                                ),
+                                if (repo.currentUser != null && repo.currentUser!.penaltyDebt > 0 && isCompleted) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'Remaining Penalty Debt (Carried Forward):',
+                                        style: TextStyle(fontSize: 10.5, color: Color(0xFFDC2626)),
+                                      ),
+                                      Text(
+                                        '₹${repo.currentUser!.penaltyDebt.toInt()}',
+                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
                               const Divider(height: 14),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -829,7 +997,7 @@ class MyBookingsScreen extends StatelessWidget {
                                     ],
                                   ),
                                   Text(
-                                    '₹${buddyNetPayout.toInt()}',
+                                    '₹${(buddyNetPayout - b.penaltyRecovered).clamp(0.0, double.infinity).toInt()}',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w900,

@@ -504,7 +504,7 @@ class BuddyRepository extends ChangeNotifier {
         walletBalance: updatedWallet,
         escrowBalance: updatedEscrow,
       );
-      await _saveCurrentUser();
+      await _saveUserSession();
       await SupabaseService.instance.updateProfileStats(
         _currentUser!.id,
         walletBalance: updatedWallet,
@@ -611,7 +611,7 @@ class BuddyRepository extends ChangeNotifier {
               walletBalance: newWallet,
               escrowBalance: newEscrow,
             );
-            await _saveCurrentUser();
+            await _saveUserSession();
             await SupabaseService.instance.updateProfileStats(
               _currentUser!.id,
               walletBalance: newWallet,
@@ -633,7 +633,7 @@ class BuddyRepository extends ChangeNotifier {
           if (_currentUser != null && _currentUser!.id == old.clientId) {
             final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
             _currentUser = _currentUser!.copyWith(escrowBalance: newEscrow);
-            await _saveCurrentUser();
+            await _saveUserSession();
             await SupabaseService.instance.updateProfileStats(
               _currentUser!.id,
               escrowBalance: newEscrow,
@@ -643,7 +643,7 @@ class BuddyRepository extends ChangeNotifier {
           if (_currentUser != null && _currentUser!.id == old.buddyId) {
             final newWallet = _currentUser!.walletBalance + netPayout;
             _currentUser = _currentUser!.copyWith(walletBalance: newWallet);
-            await _saveCurrentUser();
+            await _saveUserSession();
             await SupabaseService.instance.updateProfileStats(
               _currentUser!.id,
               walletBalance: newWallet,

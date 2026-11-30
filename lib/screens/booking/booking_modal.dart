@@ -138,7 +138,7 @@ class _BookingModalState extends State<BookingModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Insufficient wallet balance (₹${currentUser.walletBalance.toInt()}). Need ₹${_totalPrice.toInt()} for escrow.'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: Colors.red.shade700,
           behavior: SnackBarBehavior.floating,
         ),
       );

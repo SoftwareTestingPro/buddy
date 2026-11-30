@@ -1350,7 +1350,7 @@ class MyMeetupsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
       appBar: AppBar(
-        title: const Text('Your meetups & Hangouts'),
+        title: const Text('My Meetups & Plans'),
         leading: canPop
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),

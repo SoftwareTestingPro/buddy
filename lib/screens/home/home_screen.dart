@@ -467,19 +467,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               Text(
                                 tempAgeRange != null
                                     ? '${tempAgeRange!.start.round()} – ${tempAgeRange!.end.round()} yrs'
-                                    : 'Any Age (18+)',
+                                    : 'Any Age (18–65)',
                                 style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary),
                               ),
                             ],
                           ),
                           RangeSlider(
-                            values: tempAgeRange ?? const RangeValues(18, 60),
+                            values: tempAgeRange ?? const RangeValues(18, 65),
                             min: 18,
                             max: 65,
                             divisions: 47,
                             labels: RangeLabels(
-                              '${(tempAgeRange ?? const RangeValues(18, 60)).start.round()}',
-                              '${(tempAgeRange ?? const RangeValues(18, 60)).end.round()}',
+                              '${(tempAgeRange ?? const RangeValues(18, 65)).start.round()}',
+                              '${(tempAgeRange ?? const RangeValues(18, 65)).end.round()}',
                             ),
                             activeColor: AppTheme.primary,
                             onChanged: (values) {

@@ -222,6 +222,62 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                             letterSpacing: -0.8,
                           ),
                         ),
+                        if (buddy.gender.isNotEmpty || buddy.dateOfBirth != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              if (buddy.gender.isNotEmpty) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        buddy.gender.toLowerCase() == 'female'
+                                            ? Icons.female_rounded
+                                            : (buddy.gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
+                                        size: 13,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        buddy.gender,
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              if (buddy.dateOfBirth != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.cake_rounded, size: 12, color: Colors.white),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${buddy.ageInYearsAndMonths?['years'] ?? ''} yrs',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -240,7 +296,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                     children: [
                       // Rate & Quick Stats Bar
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(24),
@@ -254,19 +310,44 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                           ],
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildStatItem('HOURLY RATE', '₹${buddy.hourlyRate.toInt()}', AppTheme.primary),
-                            Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
-                            Builder(
-                              builder: (context) {
-                                final count = BuddyRepository.instance.getCompletedSessionsCount(buddy.id);
-                                final label = '$count';
-                                return _buildStatItem('SESSIONS', label, AppTheme.secondary);
-                              },
+                            Expanded(
+                              flex: 2,
+                              child: _buildStatItem('RATE / HR', '₹${buddy.hourlyRate.toInt()}', AppTheme.primary),
                             ),
                             Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
-                            _buildStatItem('LOCATION', (buddy.state.isNotEmpty && !buddy.city.toLowerCase().contains(buddy.state.toLowerCase())) ? '${buddy.city}, ${buddy.state}' : buddy.city, const Color(0xFF0F172A)),
+                            Expanded(
+                              flex: 2,
+                              child: Builder(
+                                builder: (context) {
+                                  final count = BuddyRepository.instance.getCompletedSessionsCount(buddy.id);
+                                  return _buildStatItem('SESSIONS', '$count', AppTheme.secondary);
+                                },
+                              ),
+                            ),
+                            if (buddy.dateOfBirth != null || buddy.gender.isNotEmpty) ...[
+                              Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
+                              Expanded(
+                                flex: 2,
+                                child: _buildStatItem(
+                                  'AGE / GENDER',
+                                  [
+                                    if (buddy.dateOfBirth != null) '${buddy.ageInYearsAndMonths?['years']}y',
+                                    if (buddy.gender.isNotEmpty) buddy.gender,
+                                  ].join(' • '),
+                                  const Color(0xFF6366F1),
+                                ),
+                              ),
+                            ],
+                            Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
+                            Expanded(
+                              flex: 3,
+                              child: _buildStatItem(
+                                'LOCATION',
+                                buddy.city.isNotEmpty ? buddy.city : (buddy.state.isNotEmpty ? buddy.state : 'India'),
+                                const Color(0xFF0F172A),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -289,6 +370,33 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                           height: 1.6,
                         ),
                       ),
+                      if (buddy.gender.isNotEmpty || buddy.dateOfBirth != null) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            if (buddy.gender.isNotEmpty)
+                              _buildInfoChip(
+                                icon: buddy.gender.toLowerCase() == 'female'
+                                    ? Icons.female_rounded
+                                    : (buddy.gender.toLowerCase() == 'male'
+                                        ? Icons.male_rounded
+                                        : Icons.person_rounded),
+                                label: buddy.gender,
+                                color: const Color(0xFF6366F1),
+                                bgColor: const Color(0xFFEEF2FF),
+                              ),
+                            if (buddy.dateOfBirth != null)
+                              _buildInfoChip(
+                                icon: Icons.cake_rounded,
+                                label: '${buddy.ageInYearsAndMonths?['years'] ?? '—'} years old',
+                                color: const Color(0xFFDB2777),
+                                bgColor: const Color(0xFFFDF2F8),
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 28),
 
                       // Availability Schedule Card
@@ -459,17 +567,46 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
     );
   }
 
+  Widget _buildInfoChip({required IconData icon, required String label, required Color color, required Color bgColor}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatItem(String label, String value, Color color) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 10.5, letterSpacing: 0.7, fontWeight: FontWeight.w700, color: AppTheme.textMuted),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 10, letterSpacing: 0.6, fontWeight: FontWeight.w700, color: AppTheme.textMuted),
         ),
         const SizedBox(height: 4),
         Text(
           value,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: color),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: color),
         ),
       ],
     );
@@ -664,7 +801,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
     final days = buddy.availableDays.toList()..sort();
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(20),
@@ -677,28 +814,36 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
             children: [
               const Icon(Icons.access_time_filled_rounded, size: 18, color: Color(0xFF15803D)),
               const SizedBox(width: 8),
-              Text(
-                'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Color(0xFF166534)),
+              Expanded(
+                child: Text(
+                  'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF166534)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: const Color(0xFFDCFCE7),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
                   'Verified Hours',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF15803D)),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF15803D)),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF15803D)),
+              ),
               const SizedBox(width: 6),
               const Text(
                 'Available Days: ',
@@ -707,7 +852,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
               Expanded(
                 child: Text(
                   days.isNotEmpty ? days.map((d) => dayLabels[d] ?? '').join(', ') : 'All Days',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D)),
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D), height: 1.3),
                 ),
               ),
             ],

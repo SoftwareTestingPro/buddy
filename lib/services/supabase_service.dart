@@ -434,7 +434,7 @@ class SupabaseService {
 
     try {
       final url = Uri.parse(
-        '${AppConfig.supabaseUrl}/rest/v1/reviews?or=(target_user_id.eq.$targetUserId,buddy_id.eq.$targetUserId)&select=*&order=created_at.desc',
+        '${AppConfig.supabaseUrl}/rest/v1/reviews?target_user_id=eq.$targetUserId&select=*&order=created_at.desc',
       );
       final response = await http.get(url, headers: _headers);
 

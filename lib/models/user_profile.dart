@@ -7,6 +7,8 @@ class UserProfile {
   final String city;
   final String bio;
   final String avatarUrl;
+  final String gender; // 'Male', 'Female'
+  final DateTime? dateOfBirth; // Official Date of Birth
   final bool isBuddy;
   final double hourlyRate;
   final double rating;
@@ -14,11 +16,11 @@ class UserProfile {
   final bool isVerified;
   final List<String> categories;
   final List<String> languages;
-  final int completedBookings;
+  final int completedMeetups;
   final String? activePlanId; // e.g. 'plus', 'vip' or null
   final String upiId; // UPI VPA for receiving payouts (e.g. user@okhdfcbank)
-  final double walletBalance; // Available funds for booking meetups or withdrawing
-  final double escrowBalance; // Funds currently held in safety escrow during active bookings
+  final double walletBalance; // Available funds for requesting meetups or withdrawing
+  final double escrowBalance; // Funds currently held in safety escrow during active meetups
   final double penaltyDebt; // Unpaid cancellation penalty debt owed to the platform
   final int availabilityStartHour; // Starting hour companion is free (0..23, e.g. 16 for 4 PM)
   final int availabilityEndHour; // Ending hour companion is free (0..23, e.g. 22 for 10 PM)
@@ -33,6 +35,8 @@ class UserProfile {
     this.city = '',
     this.bio = '',
     this.avatarUrl = '',
+    this.gender = '',
+    this.dateOfBirth,
     this.isBuddy = false,
     this.hourlyRate = 0,
     this.rating = 0.0,
@@ -40,18 +44,41 @@ class UserProfile {
     this.isVerified = false,
     this.categories = const [],
     this.languages = const ['English'],
-    this.completedBookings = 0,
+    this.completedMeetups = 0,
     this.activePlanId = 'starter',
     this.upiId = '',
     this.walletBalance = 1500.0, // Default welcome balance for testing/simulation
     this.escrowBalance = 0.0,
     this.penaltyDebt = 0.0,
-    this.availabilityStartHour = 10, // Default 10:00 AM
-    this.availabilityEndHour = 22, // Default 10:00 PM
-    this.availableDays = const [1, 2, 3, 4, 5, 6, 7], // All days default
+    this.availabilityStartHour = 10,
+    this.availabilityEndHour = 22,
+    this.availableDays = const [1, 2, 3, 4, 5, 6, 7],
   });
 
   bool get hasActivePlan => activePlanId != null && activePlanId!.isNotEmpty;
+
+  /// Calculates the user's age in Years and Months
+  Map<String, int>? get ageInYearsAndMonths {
+    if (dateOfBirth == null) return null;
+    final now = DateTime.now();
+    int years = now.year - dateOfBirth!.year;
+    int months = now.month - dateOfBirth!.month;
+    if (now.day < dateOfBirth!.day) {
+      months--;
+    }
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    return {'years': years.clamp(0, 150), 'months': months.clamp(0, 11)};
+  }
+
+  /// String formatted age (e.g. "24 yrs 5 mos")
+  String get ageFormatted {
+    final age = ageInYearsAndMonths;
+    if (age == null) return '';
+    return '${age['years']} yrs ${age['months']} mos';
+  }
 
   /// User profile is complete only if mandatory phone number, state, city, and avatar are present
   bool get isProfileComplete =>
@@ -69,6 +96,8 @@ class UserProfile {
     String? city,
     String? bio,
     String? avatarUrl,
+    String? gender,
+    DateTime? dateOfBirth,
     bool? isBuddy,
     double? hourlyRate,
     double? rating,
@@ -76,7 +105,7 @@ class UserProfile {
     bool? isVerified,
     List<String>? categories,
     List<String>? languages,
-    int? completedBookings,
+    int? completedMeetups,
     String? activePlanId,
     String? upiId,
     double? walletBalance,
@@ -95,6 +124,8 @@ class UserProfile {
       city: city ?? this.city,
       bio: bio ?? this.bio,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      gender: gender ?? this.gender,
+      dateOfBirth: dateOfBirth ?? this.dateOfBirth,
       isBuddy: isBuddy ?? this.isBuddy,
       hourlyRate: hourlyRate ?? this.hourlyRate,
       rating: rating ?? this.rating,
@@ -102,7 +133,7 @@ class UserProfile {
       isVerified: isVerified ?? this.isVerified,
       categories: categories ?? this.categories,
       languages: languages ?? this.languages,
-      completedBookings: completedBookings ?? this.completedBookings,
+      completedMeetups: completedMeetups ?? this.completedMeetups,
       activePlanId: activePlanId ?? this.activePlanId,
       upiId: upiId ?? this.upiId,
       walletBalance: walletBalance ?? this.walletBalance,
@@ -124,6 +155,8 @@ class UserProfile {
       'city': city,
       'bio': bio,
       'avatarUrl': avatarUrl,
+      'gender': gender,
+      'dateOfBirth': dateOfBirth?.toIso8601String(),
       'isBuddy': isBuddy,
       'hourlyRate': hourlyRate,
       'rating': rating,
@@ -131,7 +164,7 @@ class UserProfile {
       'isVerified': isVerified,
       'categories': categories,
       'languages': languages,
-      'completedBookings': completedBookings,
+      'completedMeetups': completedMeetups,
       'activePlanId': activePlanId,
       'upiId': upiId,
       'walletBalance': walletBalance,
@@ -153,6 +186,10 @@ class UserProfile {
       city: json['city'] as String? ?? '',
       bio: json['bio'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String? ?? '',
+      gender: json['gender'] as String? ?? '',
+      dateOfBirth: (json['dateOfBirth'] ?? json['date_of_birth']) != null
+          ? DateTime.tryParse((json['dateOfBirth'] ?? json['date_of_birth']) as String)
+          : null,
       isBuddy: json['isBuddy'] as bool? ?? false,
       hourlyRate: (json['hourlyRate'] as num?)?.toDouble() ?? 0.0,
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
@@ -160,7 +197,7 @@ class UserProfile {
       isVerified: json['isVerified'] as bool? ?? false,
       categories: (json['categories'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
       languages: (json['languages'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? ['English'],
-      completedBookings: json['completedBookings'] as int? ?? 0,
+      completedMeetups: (json['completedMeetups'] ?? json['completed_meetups']) as int? ?? 0,
       activePlanId: json['activePlanId'] as String? ?? 'starter',
       upiId: json['upiId'] as String? ?? json['upi_id'] as String? ?? '',
       walletBalance: (json['walletBalance'] as num?)?.toDouble() ?? (json['wallet_balance'] as num?)?.toDouble() ?? 1500.0,

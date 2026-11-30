@@ -5,7 +5,7 @@ import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_avatar.dart';
 import '../auth/google_auth_dialog.dart';
-import '../booking/booking_modal.dart';
+import '../meetup/schedule_meetup_modal.dart';
 import '../../widgets/plan_required_dialog.dart';
 
 class BuddyDetailScreen extends StatefulWidget {
@@ -27,7 +27,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
 
   UserProfile get buddy => widget.buddy;
 
-  void _openBooking(BuildContext context) {
+  void _openMeetup(BuildContext context) {
     final repo = BuddyRepository.instance;
     if (!repo.isAuthenticated) {
       showDialog(
@@ -37,11 +37,11 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
       return;
     }
 
-    // Guard: User cannot book themselves
+    // Guard: User cannot schedule a meetup with themselves
     if (repo.currentUser?.id == buddy.id) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You cannot book your own buddy profile.'),
+          content: Text('You cannot schedule a meetup with your own profile.'),
           backgroundColor: Colors.orange,
         ),
       );
@@ -49,7 +49,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
     }
 
     // Guard: User cannot book unless an active plan is purchased
-    if (!repo.canBookBuddies) {
+    if (!repo.canRequestMeetups) {
       showDialog(
         context: context,
         builder: (context) => PlanRequiredDialog(buddyName: buddy.fullName),
@@ -61,7 +61,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => BookingModal(buddy: buddy),
+      builder: (context) => ScheduleMeetupModal(buddy: buddy),
     ).then((booked) {
       if (booked == true && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -74,7 +74,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                 const Icon(Icons.schedule_rounded, color: Colors.white),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('Booking request sent to ${buddy.fullName.split(' ').first}! Awaiting confirmation.'),
+                  child: Text('Meetup request sent to ${buddy.fullName.split(' ').first}! Awaiting confirmation.'),
                 ),
               ],
             ),
@@ -435,15 +435,15 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                       ],
                     ),
                     child: ElevatedButton.icon(
-                      onPressed: () => _openBooking(context),
+                      onPressed: () => _openMeetup(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      icon: const Icon(Icons.bolt_rounded, size: 18),
-                      label: const Text('Book Session', style: TextStyle(fontWeight: FontWeight.w800)),
+                      icon: const Icon(Icons.handshake_outlined, size: 18),
+                      label: const Text('Schedule Meetup', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   );
                 },

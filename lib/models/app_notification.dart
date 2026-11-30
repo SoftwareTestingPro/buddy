@@ -3,10 +3,10 @@ class AppNotification {
   final String recipientId; // user1 or user2 id
   final String senderId;
   final String senderName;
-  final String bookingId;
+  final String meetupId;
   final String title;
   final String message;
-  final String type; // 'booking_request', 'booking_accepted', 'booking_declined', 'booking_cancelled', 'meetup_started', 'meetup_ended', 'dispute'
+  final String type; // 'meetup_request', 'meetup_accepted', 'meetup_declined', 'meetup_cancelled', 'meetup_started', 'meetup_ended', 'dispute'
   final DateTime createdAt;
   final bool isRead;
 
@@ -15,7 +15,7 @@ class AppNotification {
     required this.recipientId,
     required this.senderId,
     required this.senderName,
-    required this.bookingId,
+    required this.meetupId,
     required this.title,
     required this.message,
     required this.type,
@@ -28,7 +28,7 @@ class AppNotification {
         'recipient_id': recipientId,
         'sender_id': senderId,
         'sender_name': senderName,
-        'booking_id': bookingId,
+        'meetup_id': meetupId,
         'title': title,
         'message': message,
         'type': type,
@@ -50,7 +50,7 @@ class AppNotification {
       recipientId: json['recipient_id']?.toString() ?? '',
       senderId: json['sender_id']?.toString() ?? '',
       senderName: json['sender_name']?.toString() ?? '',
-      bookingId: json['booking_id']?.toString() ?? '',
+      meetupId: json['meetup_id']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       message: json['message']?.toString() ?? '',
       type: json['type']?.toString() ?? 'general',
@@ -64,7 +64,7 @@ class AppNotification {
     String? recipientId,
     String? senderId,
     String? senderName,
-    String? bookingId,
+    String? meetupId,
     String? title,
     String? message,
     String? type,
@@ -76,7 +76,7 @@ class AppNotification {
       recipientId: recipientId ?? this.recipientId,
       senderId: senderId ?? this.senderId,
       senderName: senderName ?? this.senderName,
-      bookingId: bookingId ?? this.bookingId,
+      meetupId: meetupId ?? this.meetupId,
       title: title ?? this.title,
       message: message ?? this.message,
       type: type ?? this.type,

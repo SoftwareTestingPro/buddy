@@ -65,7 +65,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         ),
         content: const Text(
           'Are you sure you want to permanently delete your account?\n\n'
-          'All your profile data, companion listings, and booking history will be erased immediately. '
+          'All your profile data, companion listings, and Meetup History will be erased immediately. '
           'This action cannot be undone.',
           style: TextStyle(height: 1.4),
         ),
@@ -350,7 +350,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'Once you delete your account, your personal data, buddy profile, and active bookings are permanently removed and cannot be recovered.',
+                              'Once you delete your account, your personal data, buddy profile, and active meetups are permanently removed and cannot be recovered.',
                               style: TextStyle(fontSize: 12, color: Color(0xFF7F1D1D), height: 1.4),
                             ),
                             const SizedBox(height: 16),

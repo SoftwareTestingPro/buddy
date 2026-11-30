@@ -34,8 +34,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   late TextEditingController _bioController;
   String? _selectedState;
   String? _selectedCity;
+  String? _selectedGender;
+  DateTime? _selectedDob;
   String _avatarUrl = '';
   String? _avatarError;
+  String? _dobError;
   bool _isSaving = false;
 
   @override
@@ -61,6 +64,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
 
     _avatarUrl = p.avatarUrl;
+    _selectedGender = p.gender.isNotEmpty ? p.gender : null;
+    _selectedDob = p.dateOfBirth;
   }
 
   @override
@@ -179,16 +184,27 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   Future<void> _saveProfile() async {
     final formValid = _formKey.currentState!.validate();
+    bool hasCustomError = false;
+
     if (_avatarUrl.trim().isEmpty) {
       setState(() {
         _avatarError = 'Profile picture is mandatory. Please upload your photo.';
       });
-      return;
+      hasCustomError = true;
     } else {
       if (_avatarError != null) setState(() => _avatarError = null);
     }
 
-    if (!formValid) return;
+    if (_selectedDob == null) {
+      setState(() {
+        _dobError = 'Please select your date of birth as per Aadhaar';
+      });
+      hasCustomError = true;
+    } else {
+      if (_dobError != null) setState(() => _dobError = null);
+    }
+
+    if (!formValid || hasCustomError) return;
     setState(() => _isSaving = true);
 
     final updated = widget.initialProfile.copyWith(
@@ -196,6 +212,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       phoneNumber: _phoneController.text.trim(),
       state: _selectedState ?? '',
       city: _selectedCity ?? '',
+      gender: _selectedGender ?? '',
+      dateOfBirth: _selectedDob,
       avatarUrl: _avatarUrl,
       bio: _bioController.text.trim(),
     );
@@ -257,7 +275,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Your phone number is kept confidential and only shared with verified buddies once a booking is confirmed.',
+                            'Your phone number is kept confidential and only shared with verified buddies once a meetup is confirmed.',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: AppTheme.textPrimary,
@@ -354,10 +372,157 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
-                      labelText: 'Full Name *',
+                      labelText: 'Full Name (As per Aadhaar) *',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your name' : null,
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your name as per Aadhaar' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _selectedGender,
+                    hint: const Text('Select Gender'),
+                    decoration: const InputDecoration(
+                      labelText: 'Gender *',
+                      prefixIcon: Icon(Icons.people_outline_rounded),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'Male', child: Text('Male')),
+                      DropdownMenuItem(value: 'Female', child: Text('Female')),
+                    ],
+                    validator: (val) => (val == null || val.isEmpty) ? 'Please select your gender' : null,
+                    onChanged: (val) {
+                      setState(() => _selectedGender = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Official Date of Birth & Live Age in Years & Months
+                  Builder(
+                    builder: (context) {
+                      String ageText = '';
+                      if (_selectedDob != null) {
+                        final now = DateTime.now();
+                        int years = now.year - _selectedDob!.year;
+                        int months = now.month - _selectedDob!.month;
+                        if (now.day < _selectedDob!.day) {
+                          months--;
+                        }
+                        if (months < 0) {
+                          years--;
+                          months += 12;
+                        }
+                        ageText = '$years Years, $months Months';
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          InkWell(
+                            onTap: () async {
+                              final now = DateTime.now();
+                              final initial = _selectedDob ?? DateTime(now.year - 22, now.month, now.day);
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: initial,
+                                firstDate: DateTime(1930),
+                                lastDate: DateTime(now.year - 18, now.month, now.day), // Must be at least 18
+                                helpText: 'SELECT DATE OF BIRTH (AS PER AADHAAR)',
+                              );
+                              if (picked != null) {
+                                setState(() {
+                                  _selectedDob = picked;
+                                  _dobError = null;
+                                });
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: _dobError != null ? Colors.red.shade400 : AppTheme.cardBorder,
+                                  width: _dobError != null ? 1.5 : 1.2,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primary.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(Icons.cake_outlined, size: 20, color: AppTheme.primary),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Date of Birth (As per Aadhaar) *',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppTheme.textSecondary,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                _selectedDob != null
+                                                    ? '${_selectedDob!.day.toString().padLeft(2, '0')}/${_selectedDob!.month.toString().padLeft(2, '0')}/${_selectedDob!.year}'
+                                                    : 'Tap to select date',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: _selectedDob != null ? AppTheme.textPrimary : AppTheme.textMuted,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (ageText.isNotEmpty)
+                                          Padding(
+                                            padding: const EdgeInsets.only(right: 8),
+                                            child: Text(
+                                              ageText,
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                                color: Color(0xFF2563EB),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.calendar_today_rounded, size: 18, color: AppTheme.primary),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (_dobError != null) ...[
+                            const SizedBox(height: 6),
+                            Padding(
+                              padding: const EdgeInsets.only(left: 12),
+                              child: Text(
+                                _dobError!,
+                                style: TextStyle(
+                                  color: Colors.red.shade700,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -434,10 +599,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     controller: _bioController,
                     maxLines: 3,
                     decoration: const InputDecoration(
-                      labelText: 'About You / Bio',
+                      labelText: 'About You / Bio *',
                       hintText: 'Enthusiastic explorer excited to find new companions and hangout plans.',
                       alignLabelWithHint: true,
                     ),
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a brief bio about yourself' : null,
                   ),
                   const SizedBox(height: 28),
                   ElevatedButton(

@@ -144,7 +144,7 @@ class _GoogleAuthDialogState extends State<GoogleAuthDialog> {
             const SizedBox(height: 16),
             const Center(
               child: Text(
-                'Zero spam. Your phone number is masked until booking confirmation.',
+                'Zero spam. Your phone number is masked until meetup confirmation.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted, height: 1.4),
               ),

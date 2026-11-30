@@ -20,6 +20,8 @@ class MockData {
       city: 'Bengaluru',
       bio: 'Tech marketer by day, indie music lover & bookworm by night. Great company for board game nights, Church Street cafe hops, or live concerts!',
       avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=400',
+      gender: 'Female',
+      dateOfBirth: DateTime(2001, 5, 14), // ~25 years old
       isBuddy: true,
       hourlyRate: 399,
       rating: 4.98,
@@ -27,7 +29,7 @@ class MockData {
       isVerified: true,
       categories: ['Movie Buddy', 'Cafe Buddy', 'Shopping Buddy', 'Gaming Buddy'],
       languages: ['English', 'Marathi', 'Hindi'],
-      completedBookings: 112,
+      completedMeetups: 112,
     ),
     UserProfile(
       id: 'b3',
@@ -38,6 +40,8 @@ class MockData {
       city: 'Mumbai',
       bio: 'Fitness enthusiast & amateur runner. Marine Drive evening walks, Bandra thrift shopping, or gym spotting. Very punctual and respectful.',
       avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
+      gender: 'Male',
+      dateOfBirth: DateTime(1998, 9, 21), // ~28 years old
       isBuddy: true,
       hourlyRate: 299,
       rating: 4.88,
@@ -45,7 +49,7 @@ class MockData {
       isVerified: true,
       categories: ['Fitness Buddy', 'Shopping Buddy', 'Nightout Buddy', 'Clubbing Buddy'],
       languages: ['English', 'Hindi', 'Gujarati'],
-      completedBookings: 45,
+      completedMeetups: 45,
     ),
   ];
 }

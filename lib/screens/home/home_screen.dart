@@ -8,7 +8,7 @@ import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/buddy_card.dart';
 import '../auth/google_auth_dialog.dart';
-import '../booking/booking_modal.dart';
+import '../meetup/schedule_meetup_modal.dart';
 import '../calculator/earnings_calculator_screen.dart';
 import '../explore/buddy_detail_screen.dart';
 import '../plans/membership_plans_screen.dart';
@@ -27,6 +27,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedState;
   String _selectedCity = 'All India';
   String? _selectedCategory;
+  String? _selectedGender; // 'Male', 'Female', or null for all
+  RangeValues? _selectedAgeRange; // Min & Max age filter (e.g. 18 to 45)
   double? _maxPrice;
   final TextEditingController _searchController = TextEditingController();
 
@@ -132,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             SizedBox(height: 6),
                             Text(
-                              'Booking requests, acceptances, and session alerts will appear here.',
+                              'Meetup requests, acceptances, and status alerts will appear here.',
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                             ),
@@ -150,13 +152,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         Color iconColor = AppTheme.primary;
                         IconData iconData = Icons.notifications_rounded;
 
-                        if (n.type == 'booking_request') {
+                        if (n.type == 'meetup_request') {
                           iconColor = const Color(0xFFD97706);
                           iconData = Icons.event_available_rounded;
-                        } else if (n.type == 'booking_accepted' || n.type == 'meetup_ended') {
+                        } else if (n.type == 'meetup_accepted' || n.type == 'meetup_ended') {
                           iconColor = AppTheme.success;
                           iconData = Icons.check_circle_rounded;
-                        } else if (n.type == 'booking_declined' || n.type == 'booking_cancelled' || n.type == 'dispute') {
+                        } else if (n.type == 'meetup_declined' || n.type == 'meetup_cancelled' || n.type == 'dispute') {
                           iconColor = Colors.red;
                           iconData = Icons.event_busy_rounded;
                         } else if (n.type == 'meetup_started') {
@@ -258,6 +260,8 @@ class _HomeScreenState extends State<HomeScreen> {
       (_selectedState != null && _selectedState != 'All States') ||
       (_selectedCity != 'All India' && _selectedCity.isNotEmpty) ||
       _selectedCategory != null ||
+      _selectedGender != null ||
+      _selectedAgeRange != null ||
       _maxPrice != null;
 
   void _openAdvancedFilterDialog() {
@@ -269,6 +273,8 @@ class _HomeScreenState extends State<HomeScreen> {
         String? tempState = _selectedState ?? 'All States';
         String tempCity = _selectedCity;
         String? tempCategory = _selectedCategory;
+        String? tempGender = _selectedGender;
+        RangeValues? tempAgeRange = _selectedAgeRange;
         double? tempMaxPrice = _maxPrice;
 
         return StatefulBuilder(
@@ -416,7 +422,79 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 20),
 
-                          // 4. Max Hourly Rate
+                          // 4. Gender Filter
+                          const Text(
+                            'Gender Preference',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilterChip(
+                                label: const Text('All Genders'),
+                                selected: tempGender == null,
+                                onSelected: (_) => setModalState(() => tempGender = null),
+                                selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                checkmarkColor: AppTheme.primary,
+                              ),
+                              FilterChip(
+                                avatar: const Icon(Icons.female_rounded, size: 16, color: Color(0xFFDB2777)),
+                                label: const Text('Female Buddies'),
+                                selected: tempGender == 'Female',
+                                onSelected: (sel) => setModalState(() => tempGender = sel ? 'Female' : null),
+                                selectedColor: const Color(0xFFFCE7F3),
+                                checkmarkColor: const Color(0xFFDB2777),
+                              ),
+                              FilterChip(
+                                avatar: const Icon(Icons.male_rounded, size: 16, color: Color(0xFF2563EB)),
+                                label: const Text('Male Buddies'),
+                                selected: tempGender == 'Male',
+                                onSelected: (sel) => setModalState(() => tempGender = sel ? 'Male' : null),
+                                selectedColor: const Color(0xFFDBEAFE),
+                                checkmarkColor: const Color(0xFF2563EB),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+
+                          // 5. Age Range Filter (Min & Max Age)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text('Companion Age Range', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                              Text(
+                                tempAgeRange != null
+                                    ? '${tempAgeRange!.start.round()} – ${tempAgeRange!.end.round()} yrs'
+                                    : 'Any Age (18+)',
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primary),
+                              ),
+                            ],
+                          ),
+                          RangeSlider(
+                            values: tempAgeRange ?? const RangeValues(18, 60),
+                            min: 18,
+                            max: 65,
+                            divisions: 47,
+                            labels: RangeLabels(
+                              '${(tempAgeRange ?? const RangeValues(18, 60)).start.round()}',
+                              '${(tempAgeRange ?? const RangeValues(18, 60)).end.round()}',
+                            ),
+                            activeColor: AppTheme.primary,
+                            onChanged: (values) {
+                              setModalState(() {
+                                if (values.start == 18 && values.end == 65) {
+                                  tempAgeRange = null;
+                                } else {
+                                  tempAgeRange = values;
+                                }
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 18),
+
+                          // 6. Max Hourly Rate
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -468,6 +546,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 _selectedCity = tempCity;
                               }
                               _selectedCategory = tempCategory;
+                              _selectedGender = tempGender;
+                              _selectedAgeRange = tempAgeRange;
                               _maxPrice = tempMaxPrice;
                             });
                             Navigator.of(context).pop();
@@ -497,7 +577,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openBookingDirect(UserProfile buddy) {
+  void _openMeetupDirect(UserProfile buddy) {
     final repo = BuddyRepository.instance;
     if (!repo.isAuthenticated) {
       showDialog(
@@ -507,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Guard: Prevent self-booking
+    // Guard: Prevent scheduling with yourself
     if (repo.currentUser?.id == buddy.id) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -519,7 +599,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     // Guard: Plan check - user must have an active plan to book
-    if (!repo.canBookBuddies) {
+    if (!repo.canRequestMeetups) {
       showDialog(
         context: context,
         builder: (context) => PlanRequiredDialog(
@@ -536,7 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => BookingModal(buddy: buddy),
+      builder: (context) => ScheduleMeetupModal(buddy: buddy),
     ).then((booked) {
       if (booked == true && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -549,7 +629,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Icon(Icons.schedule_rounded, color: Colors.white),
                 SizedBox(width: 10),
                 Expanded(
-                  child: Text('Booking request sent! Awaiting buddy confirmation in "Bookings".'),
+                  child: Text('Meetup request sent! Awaiting buddy confirmation in "My Meetups".'),
                 ),
               ],
             ),
@@ -656,39 +736,48 @@ class _HomeScreenState extends State<HomeScreen> {
                     listenable: NotificationService.instance,
                     builder: (context, _) {
                       final unread = NotificationService.instance.unreadCount;
-                      return Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.notifications_outlined, color: AppTheme.textPrimary, size: 24),
-                            onPressed: () => _showNotificationCenterModal(context),
-                          ),
-                          if (unread > 0)
-                            Positioned(
-                              top: 6,
-                              right: 6,
-                              child: Container(
-                                padding: const EdgeInsets.all(4),
-                                decoration: const BoxDecoration(
-                                  color: Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
-                                constraints: const BoxConstraints(
-                                  minWidth: 16,
-                                  minHeight: 16,
-                                ),
-                                child: Text(
-                                  unread > 9 ? '9+' : '$unread',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.bold,
+                      return InkResponse(
+                        onTap: () => _showNotificationCenterModal(context),
+                        radius: 24,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.all(8.0),
+                              child: Icon(Icons.notifications_outlined, color: AppTheme.textPrimary, size: 24),
+                            ),
+                            if (unread > 0)
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 18,
+                                      minHeight: 18,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        unread > 9 ? '9+' : '$unread',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.bold,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),
@@ -756,7 +845,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (index == 0) {
           BuddyRepository.instance.loadRemoteBuddies();
         } else if (index == 3) {
-          BuddyRepository.instance.loadRemoteBookings();
+          BuddyRepository.instance.loadRemoteMeetups();
         }
       },
       borderRadius: BorderRadius.circular(20),
@@ -801,6 +890,9 @@ class _HomeScreenState extends State<HomeScreen> {
           state: _selectedState,
           city: _selectedCity,
           category: _selectedCategory,
+          gender: _selectedGender,
+          minAge: _selectedAgeRange?.start.round(),
+          maxAge: _selectedAgeRange?.end.round(),
           maxPrice: _maxPrice,
         );
 
@@ -1106,6 +1198,34 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: AppTheme.secondary.withValues(alpha: 0.1),
                             labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.secondary),
                           ),
+                        if (_selectedGender != null)
+                          Chip(
+                            avatar: Icon(
+                              _selectedGender == 'Female' ? Icons.female_rounded : Icons.male_rounded,
+                              size: 14,
+                              color: _selectedGender == 'Female' ? const Color(0xFFDB2777) : const Color(0xFF2563EB),
+                            ),
+                            label: Text('Gender: $_selectedGender'),
+                            onDeleted: () => setState(() => _selectedGender = null),
+                            deleteIconColor: _selectedGender == 'Female' ? const Color(0xFFDB2777) : const Color(0xFF2563EB),
+                            backgroundColor: _selectedGender == 'Female'
+                                ? const Color(0xFFFCE7F3)
+                                : const Color(0xFFDBEAFE),
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: _selectedGender == 'Female' ? const Color(0xFFDB2777) : const Color(0xFF2563EB),
+                            ),
+                          ),
+                        if (_selectedAgeRange != null)
+                          Chip(
+                            avatar: const Icon(Icons.cake_outlined, size: 14, color: Color(0xFF7C3AED)),
+                            label: Text('Age: ${_selectedAgeRange!.start.round()}–${_selectedAgeRange!.end.round()} yrs'),
+                            onDeleted: () => setState(() => _selectedAgeRange = null),
+                            deleteIconColor: const Color(0xFF7C3AED),
+                            backgroundColor: const Color(0xFFF3E8FF),
+                            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
+                          ),
                         if (_maxPrice != null)
                           Chip(
                             label: Text('Max ₹${_maxPrice!.round()}/hr'),
@@ -1122,6 +1242,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               _selectedState = 'All States';
                               _selectedCity = 'All India';
                               _selectedCategory = null;
+                              _selectedGender = null;
+                              _selectedAgeRange = null;
                               _maxPrice = null;
                             });
                           },
@@ -1254,12 +1376,52 @@ class _HomeScreenState extends State<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Featured Buddies',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            'Featured Buddies',
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (_selectedGender != null) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _selectedGender == 'Female'
+                                    ? const Color(0xFFFCE7F3)
+                                    : const Color(0xFFDBEAFE),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _selectedGender == 'Female'
+                                      ? const Color(0xFFF472B6)
+                                      : const Color(0xFF60A5FA),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _selectedGender == 'Female' ? Icons.female_rounded : Icons.male_rounded,
+                                    size: 13,
+                                    color: _selectedGender == 'Female' ? const Color(0xFFBE185D) : const Color(0xFF1D4ED8),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _selectedGender == 'Female' ? 'Female Only' : 'Male Only',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: _selectedGender == 'Female' ? const Color(0xFFBE185D) : const Color(0xFF1D4ED8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1356,7 +1518,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         },
                         onTap: () => _openBuddyDetail(buddy),
-                        onBook: () => _openBookingDirect(buddy),
+                        onBook: () => _openMeetupDirect(buddy),
                       );
                     }),
                   const SizedBox(height: 40),

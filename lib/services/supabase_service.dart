@@ -5,7 +5,7 @@ import '../config/app_config.dart';
 import '../models/user_profile.dart';
 
 /// Supabase Service for Buddy:
-/// Directly synchronizes user profiles and bookings with Supabase PostgreSQL
+/// Directly synchronizes user profiles and meetups with Supabase PostgreSQL
 /// using Supabase REST API (PostgREST) with anon key headers.
 class SupabaseService {
   static final SupabaseService instance = SupabaseService._internal();
@@ -51,6 +51,8 @@ class SupabaseService {
             'city': row['city'] ?? '',
             'bio': row['bio'] ?? '',
             'avatarUrl': row['avatar_url'] ?? '',
+            'gender': row['gender'] ?? '',
+            'dateOfBirth': row['date_of_birth'],
             'isBuddy': row['is_buddy'] ?? false,
             'hourlyRate': row['hourly_rate'] ?? 0.0,
             'rating': row['rating'] ?? 0.0,
@@ -94,6 +96,8 @@ class SupabaseService {
             'city': row['city'] ?? '',
             'bio': row['bio'] ?? '',
             'avatarUrl': row['avatar_url'] ?? '',
+            'gender': row['gender'] ?? '',
+            'dateOfBirth': row['date_of_birth'],
             'isBuddy': row['is_buddy'] ?? true,
             'hourlyRate': row['hourly_rate'] ?? 299.0,
             'rating': (row['rating'] as num?)?.toDouble() ?? 0.0,
@@ -133,6 +137,8 @@ class SupabaseService {
         'state': profile.state,
         'city': profile.city,
         'bio': profile.bio,
+        'gender': profile.gender,
+        'date_of_birth': profile.dateOfBirth?.toIso8601String(),
         'is_buddy': profile.isBuddy,
         'hourly_rate': profile.hourlyRate,
         'rating': profile.rating,
@@ -163,12 +169,12 @@ class SupabaseService {
     return false;
   }
 
-  /// Update profile stats (e.g. rating, total_reviews, completed_bookings, wallet_balance, escrow_balance, upi_id, penalty_debt) in Supabase
+  /// Update profile stats (e.g. rating, total_reviews, completed_meetups, wallet_balance, escrow_balance, upi_id, penalty_debt) in Supabase
   Future<bool> updateProfileStats(
     String userId, {
     double? rating,
     int? totalReviews,
-    int? completedBookings,
+    int? completedMeetups,
     double? walletBalance,
     double? escrowBalance,
     String? upiId,
@@ -181,7 +187,9 @@ class SupabaseService {
       final Map<String, dynamic> payloadMap = {};
       if (rating != null) payloadMap['rating'] = rating;
       if (totalReviews != null) payloadMap['total_reviews'] = totalReviews;
-      if (completedBookings != null) payloadMap['completed_bookings'] = completedBookings;
+      if (completedMeetups != null) {
+        payloadMap['completed_meetups'] = completedMeetups;
+      }
       if (walletBalance != null) payloadMap['wallet_balance'] = walletBalance;
       if (escrowBalance != null) payloadMap['escrow_balance'] = escrowBalance;
       if (upiId != null) payloadMap['upi_id'] = upiId;
@@ -216,13 +224,13 @@ class SupabaseService {
     return false;
   }
 
-  /// Save a new booking to Supabase bookings table
-  Future<bool> saveBooking(Map<String, dynamic> bookingData) async {
+  /// Save a new meetup to Supabase meetups table
+  Future<bool> saveMeetup(Map<String, dynamic> meetupData) async {
     if (!isConfigured) return false;
 
     try {
-      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/bookings');
-      final payload = jsonEncode(bookingData);
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetups');
+      final payload = jsonEncode(meetupData);
 
       final headers = Map<String, String>.from(_headers);
       headers['Prefer'] = 'resolution=merge-duplicates,return=representation';
@@ -230,24 +238,24 @@ class SupabaseService {
       final response = await http.post(url, headers: headers, body: payload);
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        debugPrint('[SupabaseService] Booking saved to Supabase: ${bookingData['id']}');
+        debugPrint('[SupabaseService] Meetup saved to Supabase: ${meetupData['id']}');
         return true;
       } else {
-        debugPrint('[SupabaseService] Save booking failed (${response.statusCode}): ${response.body}');
+        debugPrint('[SupabaseService] Save meetup failed (${response.statusCode}): ${response.body}');
       }
     } catch (e) {
-      debugPrint('[SupabaseService] Error saving booking to Supabase: $e');
+      debugPrint('[SupabaseService] Error saving meetup to Supabase: $e');
     }
     return false;
   }
 
-  /// Fetch bookings for a user (either as client or as buddy)
-  Future<List<Map<String, dynamic>>> fetchUserBookings(String userId) async {
+  /// Fetch meetups for a user (either as client or as buddy)
+  Future<List<Map<String, dynamic>>> fetchUserMeetups(String userId) async {
     if (!isConfigured) return [];
 
     try {
       final url = Uri.parse(
-        '${AppConfig.supabaseUrl}/rest/v1/bookings?or=(client_id.eq.$userId,buddy_id.eq.$userId)&order=date_time.desc',
+        '${AppConfig.supabaseUrl}/rest/v1/meetups?or=(client_id.eq.$userId,buddy_id.eq.$userId)&order=date_time.desc',
       );
       final response = await http.get(url, headers: _headers);
 
@@ -255,17 +263,17 @@ class SupabaseService {
         final List<dynamic> data = jsonDecode(response.body);
         return data.cast<Map<String, dynamic>>();
       } else {
-        debugPrint('[SupabaseService] fetchUserBookings failed (${response.statusCode}): ${response.body}');
+        debugPrint('[SupabaseService] fetchUserMeetups failed (${response.statusCode}): ${response.body}');
       }
     } catch (e) {
-      debugPrint('[SupabaseService] Error in fetchUserBookings: $e');
+      debugPrint('[SupabaseService] Error in fetchUserMeetups: $e');
     }
     return [];
   }
 
-  /// Update booking status and optional session metadata (e.g. started_at, end_pin, completed_at) in Supabase
-  Future<bool> updateBookingStatus(
-    String bookingId,
+  /// Update meetup status and optional metadata (e.g. started_at, end_pin, completed_at) in Supabase
+  Future<bool> updateMeetupStatus(
+    String meetupId,
     String status, {
     DateTime? startedAt,
     DateTime? completedAt,
@@ -279,7 +287,6 @@ class SupabaseService {
     if (!isConfigured) return false;
 
     try {
-      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/bookings?id=eq.$bookingId');
       final Map<String, dynamic> payloadMap = {'status': status};
       if (startedAt != null) {
         payloadMap['started_at'] = startedAt.toUtc().toIso8601String();
@@ -305,19 +312,18 @@ class SupabaseService {
       if (penaltyRecovered != null) {
         payloadMap['penalty_recovered'] = penaltyRecovered;
       }
-      final payload = jsonEncode(payloadMap);
 
-      final headers = Map<String, String>.from(_headers);
-      final response = await http.patch(url, headers: headers, body: payload);
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetups?id=eq.$meetupId');
+      final response = await http.patch(url, headers: _headers, body: jsonEncode(payloadMap));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        debugPrint('[SupabaseService] Booking status updated in Supabase: $bookingId -> $status');
+        debugPrint('[SupabaseService] Meetup status updated to $status for $meetupId');
         return true;
       } else {
-        debugPrint('[SupabaseService] Update booking status failed (${response.statusCode}): ${response.body}');
+        debugPrint('[SupabaseService] Update meetup status failed (${response.statusCode}): ${response.body}');
       }
     } catch (e) {
-      debugPrint('[SupabaseService] Error updating booking status in Supabase: $e');
+      debugPrint('[SupabaseService] Error updating meetup status in Supabase: $e');
     }
     return false;
   }

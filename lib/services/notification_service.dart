@@ -68,14 +68,14 @@ class NotificationService extends ChangeNotifier {
     required String recipientId,
     required String senderId,
     required String senderName,
-    required String bookingId,
+    required String meetupId,
     required String title,
     required String message,
     required String type,
     String? currentUserId,
   }) async {
     // Unique deterministic key: e.g. "notif_bk_123_meetup_started_user1"
-    final deterministicId = 'notif_${bookingId}_${type}_$recipientId';
+    final deterministicId = 'notif_${meetupId}_${type}_$recipientId';
 
     // In-memory guard to prevent multiple redundant triggers from hot loops or re-entrant state updates
     if (_sentNotificationKeys.contains(deterministicId)) {
@@ -89,7 +89,7 @@ class NotificationService extends ChangeNotifier {
       recipientId: recipientId,
       senderId: senderId,
       senderName: senderName,
-      bookingId: bookingId,
+      meetupId: meetupId,
       title: title,
       message: message,
       type: type,
@@ -216,13 +216,13 @@ class _HeadsUpBannerWidgetState extends State<_HeadsUpBannerWidget>
 
   IconData _getTypeIcon(String type) {
     switch (type) {
-      case 'booking_request':
+      case 'meetup_request':
         return Icons.event_available_rounded;
-      case 'booking_accepted':
+      case 'meetup_accepted':
         return Icons.check_circle_rounded;
-      case 'booking_declined':
+      case 'meetup_declined':
         return Icons.cancel_rounded;
-      case 'booking_cancelled':
+      case 'meetup_cancelled':
         return Icons.event_busy_rounded;
       case 'meetup_started':
         return Icons.timer_rounded;
@@ -237,11 +237,11 @@ class _HeadsUpBannerWidgetState extends State<_HeadsUpBannerWidget>
 
   Color _getTypeColor(String type) {
     switch (type) {
-      case 'booking_accepted':
+      case 'meetup_accepted':
       case 'meetup_ended':
         return AppTheme.success;
-      case 'booking_declined':
-      case 'booking_cancelled':
+      case 'meetup_declined':
+      case 'meetup_cancelled':
       case 'dispute':
         return Colors.red.shade600;
       case 'meetup_started':

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../data/app_data.dart';
-import '../../models/booking.dart';
+import '../../models/meetup.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
@@ -25,6 +25,15 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
   late List<int> _selectedDays;
   bool _isSaving = false;
   String? _expandedCategory;
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _categoryKeys = {
+    'received': GlobalKey(),
+    'completed': GlobalKey(),
+    'pending': GlobalKey(),
+    'cancelled': GlobalKey(),
+    'expired': GlobalKey(),
+    'disputed': GlobalKey(),
+  };
 
   @override
   void initState() {
@@ -45,6 +54,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
   void dispose() {
     _rateController.dispose();
     _upiController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -109,24 +119,24 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
       body: ListenableBuilder(
         listenable: BuddyRepository.instance,
         builder: (context, _) {
-          final allBookings = BuddyRepository.instance.bookings;
+          final allmeetups = BuddyRepository.instance.meetups;
           final currentUid = widget.profile.id;
 
-          // Filter bookings received where current user is the buddy (User 2)
-          final buddyBookings = allBookings.where((b) => b.buddyId == currentUid).toList();
+          // Filter meetups received where current user is the buddy (User 2)
+          final buddyMeetups = allmeetups.where((b) => b.buddyId == currentUid).toList();
 
           // Aggregate stats
-          final completedBookings = buddyBookings.where((b) => b.status == BookingStatus.completed).toList();
-          final cancelledBookings = buddyBookings.where((b) => b.status == BookingStatus.cancelled).toList();
-          final expiredBookings = buddyBookings.where((b) => b.status == BookingStatus.expired).toList();
-          final disputedBookings = buddyBookings.where((b) => b.status == BookingStatus.disputed).toList();
-          final pendingBookings = buddyBookings.where((b) => b.status == BookingStatus.pending).toList();
-          final confirmedBookings = buddyBookings.where((b) => b.status == BookingStatus.confirmed || b.status == BookingStatus.inProgress).toList();
+          final completedMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.completed).toList();
+          final cancelledMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.cancelled).toList();
+          final expiredMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.expired).toList();
+          final disputedMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.disputed).toList();
+          final pendingMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.pending).toList();
+          final confirmedMeetups = buddyMeetups.where((b) => b.status == MeetupStatus.confirmed || b.status == MeetupStatus.inProgress).toList();
 
           // Calculate Total Net Earnings from completed sessions:
           // Gross - 10% platform - 2% gateway - ₹2 UPI - penaltyRecovered
           double totalNetEarnings = 0.0;
-          for (final b in completedBookings) {
+          for (final b in completedMeetups) {
             final platformFee = (b.totalAmount * 0.10).roundToDouble();
             final gatewayFee = (b.totalAmount * 0.02).roundToDouble();
             const upiFee = 2.0;
@@ -137,13 +147,13 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
 
           // Disputed Amount (funds currently locked in dispute for this buddy)
           double totalDisputedAmount = 0.0;
-          for (final b in disputedBookings) {
+          for (final b in disputedMeetups) {
             totalDisputedAmount += b.totalAmount;
           }
 
           // Pending / In-Escrow Potential Earnings from confirmed/inProgress sessions
           double totalInEscrowEarnings = 0.0;
-          for (final b in confirmedBookings) {
+          for (final b in confirmedMeetups) {
             final platformFee = (b.totalAmount * 0.10).roundToDouble();
             final gatewayFee = (b.totalAmount * 0.02).roundToDouble();
             const upiFee = 2.0;
@@ -153,6 +163,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
           final outstandingPenaltyDebt = BuddyRepository.instance.currentUser?.penaltyDebt ?? widget.profile.penaltyDebt;
 
           return SingleChildScrollView(
+            controller: _scrollController,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
             child: Center(
               child: ConstrainedBox(
@@ -206,7 +217,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                             ),
                             SizedBox(height: 6),
                             Text(
-                              'Track your earnings, booking requests, settlements, and manage your companion listing.',
+                              'Track your earnings, meetup requests, settlements, and manage your companion listing.',
                               style: TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
                             ),
                           ],
@@ -223,14 +234,14 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                       ),
                       const SizedBox(height: 20),
 
-                      // Booking Statistics & Interactive Expandable Breakdown
-                      _buildInteractiveBookingBreakdown(
-                        totalReceivedList: buddyBookings,
-                        completedList: completedBookings,
-                        cancelledList: cancelledBookings,
-                        expiredList: expiredBookings,
-                        disputedList: disputedBookings,
-                        pendingList: pendingBookings,
+                      // meetup Statistics & Interactive Expandable Breakdown
+                      _buildInteractiveMeetupBreakdown(
+                        totalReceivedList: buddyMeetups,
+                        completedList: completedMeetups,
+                        cancelledList: cancelledMeetups,
+                        expiredList: expiredMeetups,
+                        disputedList: disputedMeetups,
+                        pendingList: pendingMeetups,
                       ),
                       const SizedBox(height: 24),
 
@@ -320,7 +331,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                   labelText: 'UPI ID / VPA',
                                   prefixIcon: Icon(Icons.account_balance_wallet_outlined, size: 20),
                                   hintText: 'e.g. yourname@okhdfcbank or 9876543210@upi',
-                                  helperText: 'Your earnings are automatically disbursed here after every completed session.',
+                                  helperText: 'Your earnings are automatically disbursed here after every completed meetup.',
                                 ),
                                 validator: (v) {
                                   if (_isBuddy) {
@@ -342,7 +353,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                'Clients can only select booking slots within your active daily hours (e.g. after 4 PM):',
+                                'Clients can only select meetup slots within your active daily hours (e.g. after 4 PM):',
                                 style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                               ),
                               const SizedBox(height: 10),
@@ -710,34 +721,34 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     );
   }
 
-  Widget _buildInteractiveBookingBreakdown({
-    required List<Booking> totalReceivedList,
-    required List<Booking> completedList,
-    required List<Booking> cancelledList,
-    required List<Booking> expiredList,
-    required List<Booking> disputedList,
-    required List<Booking> pendingList,
+  Widget _buildInteractiveMeetupBreakdown({
+    required List<Meetup> totalReceivedList,
+    required List<Meetup> completedList,
+    required List<Meetup> cancelledList,
+    required List<Meetup> expiredList,
+    required List<Meetup> disputedList,
+    required List<Meetup> pendingList,
   }) {
     final categories = [
       {
         'id': 'received',
-        'title': 'Total Received',
+        'title': 'Requests Received',
         'subtitle': 'All incoming meetup requests',
         'count': totalReceivedList.length,
         'icon': Icons.inbox_rounded,
         'color': const Color(0xFF2563EB),
         'bg': const Color(0xFFEFF6FF),
-        'bookings': totalReceivedList,
+        'meetups': totalReceivedList,
       },
       {
         'id': 'completed',
-        'title': 'Completed Sessions',
+        'title': 'Completed Meetups',
         'subtitle': 'Finished & payout disbursed',
         'count': completedList.length,
         'icon': Icons.check_circle_rounded,
         'color': const Color(0xFF10B981),
         'bg': const Color(0xFFECFDF5),
-        'bookings': completedList,
+        'meetups': completedList,
       },
       {
         'id': 'pending',
@@ -747,7 +758,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
         'icon': Icons.hourglass_top_rounded,
         'color': const Color(0xFFD97706),
         'bg': const Color(0xFFFFFBEB),
-        'bookings': pendingList,
+        'meetups': pendingList,
       },
       {
         'id': 'cancelled',
@@ -757,7 +768,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
         'icon': Icons.cancel_rounded,
         'color': const Color(0xFFEF4444),
         'bg': const Color(0xFFFEF2F2),
-        'bookings': cancelledList,
+        'meetups': cancelledList,
       },
       {
         'id': 'expired',
@@ -767,17 +778,17 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
         'icon': Icons.timer_off_rounded,
         'color': const Color(0xFF64748B),
         'bg': const Color(0xFFF8FAFC),
-        'bookings': expiredList,
+        'meetups': expiredList,
       },
       {
         'id': 'disputed',
-        'title': 'Disputed Sessions',
+        'title': 'Disputed Meetups',
         'subtitle': 'Under resolution review',
         'count': disputedList.length,
         'icon': Icons.gavel_rounded,
         'color': disputedList.isNotEmpty ? const Color(0xFFDC2626) : const Color(0xFF94A3B8),
         'bg': disputedList.isNotEmpty ? const Color(0xFFFEF2F2) : const Color(0xFFF8FAFC),
-        'bookings': disputedList,
+        'meetups': disputedList,
       },
     ];
 
@@ -801,44 +812,28 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.analytics_rounded, color: AppTheme.primary, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Booking Breakdown & History',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          'Tap any category to view individual bookings',
-                          style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: AppTheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    'Total: ${totalReceivedList.length}',
-                    style: const TextStyle(color: AppTheme.primary, fontSize: 12, fontWeight: FontWeight.w800),
-                  ),
+                  child: const Icon(Icons.analytics_rounded, color: AppTheme.primary, size: 20),
+                ),
+                const SizedBox(width: 10),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Meetup Breakdown & History',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Tap any category to view individual meetups',
+                      style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -858,14 +853,18 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
               final isExpanded = _expandedCategory == catId;
               final Color catColor = cat['color'] as Color;
               final Color catBg = cat['bg'] as Color;
-              final bookings = cat['bookings'] as List<Booking>;
+              final meetups = cat['meetups'] as List<Meetup>;
               final count = cat['count'] as int;
 
+              final targetKey = _categoryKeys[catId] ?? GlobalKey();
+
               return Column(
+                key: targetKey,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   InkWell(
                     onTap: () {
+                      final willExpand = _expandedCategory != catId;
                       setState(() {
                         // If user clicks the already expanded category, collapse it.
                         // If they click another category, collapse previous and expand the new one.
@@ -875,6 +874,21 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                           _expandedCategory = catId;
                         }
                       });
+
+                      // Smoothly auto-scroll the newly opened section into clean view
+                      if (willExpand) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          final keyContext = targetKey.currentContext;
+                          if (keyContext != null) {
+                            Scrollable.ensureVisible(
+                              keyContext,
+                              duration: const Duration(milliseconds: 320),
+                              curve: Curves.easeInOutCubic,
+                              alignment: 0.1, // Bring header near top of screen
+                            );
+                          }
+                        });
+                      }
                     },
                     borderRadius: BorderRadius.circular(12),
                     child: Padding(
@@ -949,23 +963,23 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                       duration: const Duration(milliseconds: 220),
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
                       color: const Color(0xFFF8FAFC),
-                      child: bookings.isEmpty
+                      child: meetups.isEmpty
                           ? Container(
                               padding: const EdgeInsets.symmetric(vertical: 20),
                               alignment: Alignment.center,
                               child: Text(
-                                'No bookings in ${cat['title']}',
+                                'No meetups in ${cat['title']}',
                                 style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
                               ),
                             )
                           : ListView.separated(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
-                              itemCount: bookings.length,
+                              itemCount: meetups.length,
                               separatorBuilder: (_, _) => const SizedBox(height: 8),
                               itemBuilder: (context, bIdx) {
-                                final b = bookings[bIdx];
-                                return _buildBookingDetailCard(b, catColor);
+                                final b = meetups[bIdx];
+                                return _buildMeetupDetailCard(b, catColor);
                               },
                             ),
                     ),
@@ -978,7 +992,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     );
   }
 
-  Widget _buildBookingDetailCard(Booking b, Color accentColor) {
+  Widget _buildMeetupDetailCard(Meetup b, Color accentColor) {
     // Format date & time nicely
     final dt = b.dateTime.toLocal();
     final dateStr = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year} at ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
@@ -1067,7 +1081,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
               ),
             ],
           ),
-          if (b.status == BookingStatus.cancelled) ...[
+          if (b.status == MeetupStatus.cancelled) ...[
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

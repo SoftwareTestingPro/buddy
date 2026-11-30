@@ -1,6 +1,6 @@
-enum BookingStatus { pending, confirmed, inProgress, completed, cancelled, disputed, expired }
+enum MeetupStatus { pending, confirmed, inProgress, completed, cancelled, disputed, expired }
 
-class Booking {
+class Meetup {
   final String id;
   final String clientId;
   final String clientName;
@@ -14,7 +14,7 @@ class Booking {
   final double totalAmount;
   final String meetingLocation;
   final String notes;
-  final BookingStatus status;
+  final MeetupStatus status;
   final String startPin;
   final String endPin;
   final DateTime? startedAt;
@@ -23,10 +23,10 @@ class Booking {
   final String cancelledByUserId;
   final String cancellationReason;
   final double penaltyAmount; // Penalty charged to whoever flaked (User1 or User2)
-  final double penaltyRecovered; // Penalty deducted during subsequent booking payout
+  final double penaltyRecovered; // Penalty deducted during subsequent meetup payout
   final DateTime createdAt;
 
-  Booking({
+  Meetup({
     required this.id,
     required this.clientId,
     required this.clientName,
@@ -40,7 +40,7 @@ class Booking {
     required this.totalAmount,
     required this.meetingLocation,
     this.notes = '',
-    this.status = BookingStatus.pending,
+    this.status = MeetupStatus.pending,
     this.startPin = '',
     this.endPin = '',
     this.startedAt,
@@ -55,12 +55,7 @@ class Booking {
 
   /// Calculates the dynamic auto-expiry deadline for pending requests:
   /// Ensures companion (User 2) is ALWAYS guaranteed at least a 20-minute response window
-  /// from the moment the booking is placed, while never expiring later than the meetup time.
-  ///
-  /// Formula:
-  /// - Standard cutoff: 2 hours prior to scheduled meetup (`dateTime - 2 hours`).
-  /// - Guaranteed floor: At least 20 minutes from booking placement (`createdAt + 20 minutes`).
-  /// - Whichever gives companion MORE time to respond is chosen, capped at the actual meetup start time.
+  /// from the moment the meetup is requested, while never expiring later than the meetup time.
   DateTime get autoExpiryDeadline {
     final standardDeadline = dateTime.subtract(const Duration(hours: 2));
     final guaranteedMinimumDeadline = createdAt.add(const Duration(minutes: 20));
@@ -74,8 +69,8 @@ class Booking {
     return effectiveDeadline.isBefore(dateTime) ? effectiveDeadline : dateTime;
   }
 
-  /// Whether this booking had to use the guaranteed minimum window (< 140 min lead time)
-  bool get isShortNoticeOrBoundaryBooking {
+  /// Whether this meetup had to use the guaranteed minimum window (< 140 min lead time)
+  bool get isShortNoticeOrBoundaryMeetup {
     return dateTime.difference(createdAt).inMinutes < 140;
   }
 
@@ -108,10 +103,10 @@ class Booking {
     };
   }
 
-  factory Booking.fromJson(Map<String, dynamic> json) {
+  factory Meetup.fromJson(Map<String, dynamic> json) {
     final rawStartPin = json['startPin'] as String? ?? json['start_pin'] as String? ?? '';
 
-    return Booking(
+    return Meetup(
       id: json['id'] as String,
       clientId: json['clientId'] as String? ?? json['client_id'] as String? ?? '',
       clientName: json['clientName'] as String? ?? json['client_name'] as String? ?? 'Client',
@@ -125,9 +120,9 @@ class Booking {
       totalAmount: ((json['totalAmount'] ?? json['total_amount']) as num).toDouble(),
       meetingLocation: (json['meetingLocation'] ?? json['meeting_location']) as String? ?? '',
       notes: json['notes'] as String? ?? '',
-      status: BookingStatus.values.firstWhere(
+      status: MeetupStatus.values.firstWhere(
         (e) => e.name == json['status'],
-        orElse: () => BookingStatus.pending,
+        orElse: () => MeetupStatus.pending,
       ),
       startPin: rawStartPin,
       endPin: (json['endPin'] ?? json['end_pin']) as String? ?? '',

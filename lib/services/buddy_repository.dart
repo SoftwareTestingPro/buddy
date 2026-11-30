@@ -5,7 +5,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../models/user_profile.dart';
-import '../models/booking.dart';
+import '../models/meetup.dart';
 import '../models/review.dart';
 import 'mock_data.dart';
 import 'notification_service.dart';
@@ -14,7 +14,7 @@ import 'supabase_service.dart';
 class BuddyRepository extends ChangeNotifier {
   UserProfile? _currentUser;
   final List<UserProfile> _buddies = [];
-  final List<Booking> _bookings = [];
+  final List<Meetup> _meetups = [];
   final Set<String> _wishlistBuddyIds = {};
   final List<Review> _reviews = [];
   bool _isLoading = false;
@@ -32,7 +32,8 @@ class BuddyRepository extends ChangeNotifier {
     notifyListeners();
   }
   List<UserProfile> get buddies => List.unmodifiable(_buddies);
-  List<Booking> get bookings => List.unmodifiable(_bookings);
+  List<Meetup> get meetups => List.unmodifiable(_meetups);
+  bool get canRequestMeetups => _currentUser != null && _currentUser!.hasActivePlan;
   Set<String> get wishlistBuddyIds => Set.unmodifiable(_wishlistBuddyIds);
   List<Review> get reviews => List.unmodifiable(_reviews);
   List<UserProfile> get wishlistedBuddies =>
@@ -131,13 +132,13 @@ class BuddyRepository extends ChangeNotifier {
       }
     }
 
-    // Load cached bookings
-    final bookingsJson = prefs.getStringList('cached_bookings') ?? [];
-    for (final item in bookingsJson) {
+    // Load cached meetups
+    final meetupsJson = prefs.getStringList('cached_meetups') ?? [];
+    for (final item in meetupsJson) {
       try {
-        _bookings.add(Booking.fromJson(jsonDecode(item) as Map<String, dynamic>));
+        _meetups.add(Meetup.fromJson(jsonDecode(item) as Map<String, dynamic>));
       } catch (e) {
-        debugPrint('Error restoring booking: $e');
+        debugPrint('Error restoring meetup: $e');
       }
     }
 
@@ -145,9 +146,9 @@ class BuddyRepository extends ChangeNotifier {
     final wishlist = prefs.getStringList('cached_wishlist') ?? [];
     _wishlistBuddyIds.addAll(wishlist);
 
-    // Refresh bookings & wishlist from Supabase if user exists
+    // Refresh meetups & wishlist from Supabase if user exists
     if (_currentUser != null) {
-      loadRemoteBookings();
+      loadRemoteMeetups();
       loadRemoteWishlist();
     }
 
@@ -175,15 +176,15 @@ class BuddyRepository extends ChangeNotifier {
     }
   }
 
-  /// Fetch user bookings from Supabase and synchronize with local state
-  Future<void> loadRemoteBookings() async {
+  /// Fetch user meetups from Supabase and synchronize with local state
+  Future<void> loadRemoteMeetups() async {
     if (_currentUser == null) return;
     try {
-      final remoteData = await SupabaseService.instance.fetchUserBookings(_currentUser!.id);
+      final remoteData = await SupabaseService.instance.fetchUserMeetups(_currentUser!.id);
       
       // If remote returned records, synchronize them with local cache
       if (remoteData.isNotEmpty) {
-        final remoteBookings = remoteData.map((row) {
+        final remotemeetups = remoteData.map((row) {
           final rawDateTimeStr = row['date_time']?.toString() ?? '';
           DateTime parsedDateTime = DateTime.tryParse(rawDateTimeStr) ?? DateTime.now();
           // Ensure timestamp is converted from UTC to local IST
@@ -211,7 +212,7 @@ class BuddyRepository extends ChangeNotifier {
 
           final rawStartPin = row['start_pin']?.toString() ?? '';
 
-          return Booking(
+          return Meetup(
             id: row['id']?.toString() ?? '',
             clientId: row['client_id']?.toString() ?? '',
             clientName: row['client_name']?.toString() ?? 'Client',
@@ -225,9 +226,9 @@ class BuddyRepository extends ChangeNotifier {
             totalAmount: (row['total_amount'] as num?)?.toDouble() ?? 0.0,
             meetingLocation: row['meeting_location'] ?? '',
             notes: row['notes'] ?? '',
-            status: BookingStatus.values.firstWhere(
+            status: MeetupStatus.values.firstWhere(
               (e) => e.name == row['status'],
-              orElse: () => BookingStatus.pending,
+              orElse: () => MeetupStatus.pending,
             ),
             startPin: rawStartPin,
             startedAt: parsedStartedAt,
@@ -236,24 +237,24 @@ class BuddyRepository extends ChangeNotifier {
           );
         }).toList();
 
-        // Merge remote bookings with existing bookings so newly created local bookings aren't lost
-        for (final rb in remoteBookings) {
-          final idx = _bookings.indexWhere((b) => b.id == rb.id);
+        // Merge remote meetups with existing meetups so newly created local meetups aren't lost
+        for (final rb in remotemeetups) {
+          final idx = _meetups.indexWhere((b) => b.id == rb.id);
           if (idx >= 0) {
-            _bookings[idx] = rb;
+            _meetups[idx] = rb;
           } else {
-            _bookings.add(rb);
+            _meetups.add(rb);
           }
         }
 
-        // Check for any pending bookings that reached within 2 hours of meetup time and auto-expire them
-        await _checkAndExpirePendingBookings();
+        // Check for any pending meetups that reached within 2 hours of meetup time and auto-expire them
+        await _checkAndExpirePendingmeetups();
 
-        await _saveBookings();
+        await _saveMeetups();
         notifyListeners();
       }
     } catch (e) {
-      debugPrint('Error loading remote bookings: $e');
+      debugPrint('Error loading remote meetups: $e');
     }
   }
 
@@ -375,9 +376,9 @@ class BuddyRepository extends ChangeNotifier {
       }
 
       await _saveUserSession();
-      // Ensure the latest buddies, bookings, and wishlist from Supabase are refreshed upon login
+      // Ensure the latest buddies, meetups, and wishlist from Supabase are refreshed upon login
       await loadRemoteBuddies();
-      await loadRemoteBookings();
+      await loadRemoteMeetups();
       await loadRemoteWishlist();
       _setLoading(false);
       notifyListeners();
@@ -464,8 +465,8 @@ class BuddyRepository extends ChangeNotifier {
     return true;
   }
 
-  /// Create a new booking request
-  Future<Booking> createBooking({
+  /// Create a new meetup request
+  Future<Meetup> createMeetup({
     required UserProfile buddy,
     required String activity,
     required String city,
@@ -481,7 +482,7 @@ class BuddyRepository extends ChangeNotifier {
     // Generate a cryptographically secure 4-digit random start PIN (1000 - 9999)
     final randomPin = (1000 + Random.secure().nextInt(9000)).toString();
 
-    final booking = Booking(
+    final meetup = Meetup(
       id: 'bk_${DateTime.now().millisecondsSinceEpoch}',
       clientId: _currentUser?.id ?? 'guest_client',
       clientName: _currentUser?.fullName ?? 'Valued Client',
@@ -495,7 +496,7 @@ class BuddyRepository extends ChangeNotifier {
       totalAmount: total,
       meetingLocation: meetingLocation,
       notes: notes,
-      status: BookingStatus.pending,
+      status: MeetupStatus.pending,
       startPin: randomPin,
       paymentStatus: 'escrow_held',
     );
@@ -516,77 +517,79 @@ class BuddyRepository extends ChangeNotifier {
       );
     }
 
-    _bookings.insert(0, booking);
-    await _saveBookings();
+    _meetups.insert(0, meetup);
+    await _saveMeetups();
 
     // Persist to Supabase database if configured
     if (_currentUser != null) {
-      await SupabaseService.instance.saveBooking({
-        'id': booking.id,
-        'client_id': booking.clientId,
-        'client_name': booking.clientName,
-        'buddy_id': booking.buddyId,
-        'buddy_name': booking.buddyName,
-        'activity': booking.activity,
-        'city': booking.city,
-        'date_time': booking.dateTime.toUtc().toIso8601String(),
-        'duration_hours': booking.durationHours,
-        'hourly_rate': booking.hourlyRate,
-        'total_amount': booking.totalAmount,
-        'meeting_location': booking.meetingLocation,
-        'notes': booking.notes,
-        'status': booking.status.name,
-        'start_pin': booking.startPin,
+      await SupabaseService.instance.saveMeetup({
+        'id': meetup.id,
+        'client_id': meetup.clientId,
+        'client_name': meetup.clientName,
+        'buddy_id': meetup.buddyId,
+        'buddy_name': meetup.buddyName,
+        'activity': meetup.activity,
+        'city': meetup.city,
+        'date_time': meetup.dateTime.toUtc().toIso8601String(),
+        'duration_hours': meetup.durationHours,
+        'hourly_rate': meetup.hourlyRate,
+        'total_amount': meetup.totalAmount,
+        'meeting_location': meetup.meetingLocation,
+        'notes': meetup.notes,
+        'status': meetup.status.name,
+        'start_pin': meetup.startPin,
         'payment_status': 'escrow_held',
       });
     }
 
-    // Scenario 1: Notification sent to User2 (buddy) when User1 books User2
+    // Scenario 1: Notification sent to User2 (buddy) when User1 requests a meetup
     await NotificationService.instance.send(
       recipientId: buddy.id,
-      senderId: booking.clientId,
-      senderName: booking.clientName,
-      bookingId: booking.id,
-      title: 'New Booking Request Received! 📅',
-      message: '${booking.clientName} booked you for ${booking.activity} in ${booking.city} (${booking.durationHours} hrs).',
-      type: 'booking_request',
+      senderId: meetup.clientId,
+      senderName: meetup.clientName,
+      meetupId: meetup.id,
+      title: 'New Meetup Request Received! 📅',
+      message: '${meetup.clientName} requested a meetup for ${meetup.activity} in ${meetup.city} (${meetup.durationHours} hrs).',
+      type: 'meetup_request',
       currentUserId: _currentUser?.id,
     );
 
     _setLoading(false);
-    return booking;
+    return meetup;
   }
 
-  /// Check all bookings in memory and auto-expire any pending request:
-  /// - Normal booking (> 2 hrs notice): Expires 2 hours prior to scheduled meetup.
-  /// - Short-notice / last-minute booking (<= 2 hrs notice): Companion gets 20 mins from booking placement to confirm.
-  Future<void> _checkAndExpirePendingBookings() async {
+
+
+  /// Check all meetups in memory and auto-expire any pending request:
+  /// - Normal meetup (> 2 hrs notice): Expires 2 hours prior to scheduled meetup.
+  /// - Short-notice / last-minute meetup (<= 2 hrs notice): Companion gets 20 mins from meetup placement to confirm.
+  Future<void> _checkAndExpirePendingmeetups() async {
     final now = DateTime.now();
-    final toExpire = _bookings.where((b) {
-      if (b.status != BookingStatus.pending) return false;
+    final toExpire = _meetups.where((b) {
+      if (b.status != MeetupStatus.pending) return false;
       // Auto-expires once the current time has passed its autoExpiryDeadline
       return now.isAfter(b.autoExpiryDeadline);
     }).toList();
 
     for (final b in toExpire) {
-      final reason = b.isShortNoticeOrBoundaryBooking
+      final reason = b.isShortNoticeOrBoundaryMeetup
           ? 'Auto-expired: Companion did not confirm within the guaranteed 20-minute response window.'
           : 'Auto-expired: Companion did not confirm 2 hours prior to scheduled meetup.';
 
-      await updateBookingStatus(
+      await updateMeetupStatus(
         b.id,
-        BookingStatus.expired,
+        MeetupStatus.expired,
         cancellationReason: reason,
       );
     }
   }
 
-  /// Companion proposes a new time for a pending booking
-  Future<void> rescheduleBooking(String bookingId, DateTime newDateTime, {required String suggestedByUserId}) async {
-    final idx = _bookings.indexWhere((b) => b.id == bookingId);
+  /// Companion proposes a new time for a pending meetup
+  Future<void> rescheduleMeetup(String meetupId, DateTime newDateTime, {required String suggestedByUserId}) async {
+    final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx >= 0) {
-      final old = _bookings[idx];
-      final updated = Booking(
+      final old = _meetups[idx];
+      final updated = Meetup(
         id: old.id,
         clientId: old.clientId,
         clientName: old.clientName,
@@ -600,7 +603,7 @@ class BuddyRepository extends ChangeNotifier {
         totalAmount: old.totalAmount,
         meetingLocation: old.meetingLocation,
         notes: old.notes.isNotEmpty ? '${old.notes} (Time updated by ${old.buddyName})' : 'Time updated by ${old.buddyName}',
-        status: BookingStatus.pending,
+        status: MeetupStatus.pending,
         startPin: old.startPin,
         endPin: old.endPin,
         startedAt: old.startedAt,
@@ -609,8 +612,8 @@ class BuddyRepository extends ChangeNotifier {
         createdAt: DateTime.now(), // Reset response window timer for client & companion
       );
 
-      _bookings[idx] = updated;
-      await _saveBookings();
+      _meetups[idx] = updated;
+      await _saveMeetups();
       notifyListeners();
 
       // Notify Client about proposed alternate time
@@ -619,28 +622,28 @@ class BuddyRepository extends ChangeNotifier {
         recipientId: old.clientId,
         senderId: old.buddyId,
         senderName: old.buddyName,
-        bookingId: old.id,
+        meetupId: old.id,
         title: 'Alternate Time Proposed 🕒',
-        message: '${old.buddyName} suggested a new time for your meetup: $formattedTime. Please check your bookings.',
-        type: 'booking_rescheduled',
+        message: '${old.buddyName} suggested a new time for your meetup: $formattedTime. Please check your meetups.',
+        type: 'meetup_rescheduled',
         currentUserId: suggestedByUserId,
       );
     }
   }
 
-  /// Update booking status (e.g. pending -> confirmed, inProgress, completed, cancelled, disputed)
-  Future<void> updateBookingStatus(
-    String bookingId,
-    BookingStatus newStatus, {
+  /// Update meetup status (e.g. pending -> confirmed, inProgress, completed, cancelled, disputed)
+  Future<void> updateMeetupStatus(
+    String meetupId,
+    MeetupStatus newStatus, {
     DateTime? startedAt,
     DateTime? completedAt,
     String? endPin,
     String? cancelledByUserId,
     String? cancellationReason,
   }) async {
-    final idx = _bookings.indexWhere((b) => b.id == bookingId);
+    final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx >= 0) {
-      final old = _bookings[idx];
+      final old = _meetups[idx];
       final isStatusTransition = old.status != newStatus;
 
       String newPaymentStatus = old.paymentStatus;
@@ -650,16 +653,16 @@ class BuddyRepository extends ChangeNotifier {
       final isCancelledByBuddy = cancellerId == old.buddyId;
       final hoursUntilMeetup = old.dateTime.difference(DateTime.now()).inHours;
 
-      if (newStatus == BookingStatus.completed) {
+      if (newStatus == MeetupStatus.completed) {
         newPaymentStatus = 'released_to_buddy';
-      } else if (newStatus == BookingStatus.expired) {
+      } else if (newStatus == MeetupStatus.expired) {
         newPaymentStatus = 'refunded_to_client';
-      } else if (newStatus == BookingStatus.cancelled) {
+      } else if (newStatus == MeetupStatus.cancelled) {
         newPaymentStatus = 'refunded_to_client';
 
         if (isCancelledByBuddy) {
           // Buddy cancelled a session
-          if (old.status == BookingStatus.confirmed) {
+          if (old.status == MeetupStatus.confirmed) {
             if (hoursUntilMeetup < 2) {
               // Last-minute cancel by companion (< 2 hours)
               penaltyAmount = 150.0;
@@ -670,7 +673,7 @@ class BuddyRepository extends ChangeNotifier {
           }
         } else {
           // Client cancelled
-          if (old.status == BookingStatus.pending) {
+          if (old.status == MeetupStatus.pending) {
             // Client cancels pending request before buddy responds: 100% full refund, 0 penalty
             penaltyAmount = 0.0;
           } else if (hoursUntilMeetup < 2) {
@@ -681,14 +684,14 @@ class BuddyRepository extends ChangeNotifier {
             penaltyAmount = (old.totalAmount * 0.05).roundToDouble();
           }
         }
-      } else if (newStatus == BookingStatus.disputed) {
+      } else if (newStatus == MeetupStatus.disputed) {
         newPaymentStatus = 'dispute_held';
       }
 
       // Handle Escrow Accounting Transitions:
       if (isStatusTransition) {
-        // 0. If Booking Auto-Expired (Buddy took no action 2 hours prior to schedule): 100% full refund to Client
-        if (newStatus == BookingStatus.expired) {
+        // 0. If meetup Auto-Expired (Buddy took no action 2 hours prior to schedule): 100% full refund to Client
+        if (newStatus == MeetupStatus.expired) {
           if (_currentUser != null && _currentUser!.id == old.clientId) {
             final newWallet = _currentUser!.walletBalance + old.totalAmount;
             final newEscrow = (_currentUser!.escrowBalance - old.totalAmount).clamp(0.0, double.infinity);
@@ -705,11 +708,11 @@ class BuddyRepository extends ChangeNotifier {
           }
         }
 
-        // 1. If Booking Cancelled
-        if (newStatus == BookingStatus.cancelled) {
+        // 1. If meetup Cancelled
+        if (newStatus == MeetupStatus.cancelled) {
           if (isCancelledByBuddy) {
             // Client gets 100% full refund + bonus compensation credit if cancelled last-minute (< 2 hours)
-            final double clientCompensation = (old.status == BookingStatus.confirmed && hoursUntilMeetup < 2) ? 50.0 : 0.0;
+            final double clientCompensation = (old.status == MeetupStatus.confirmed && hoursUntilMeetup < 2) ? 50.0 : 0.0;
             final double totalRefundAndCredit = old.totalAmount + clientCompensation;
 
             if (_currentUser != null && _currentUser!.id == old.clientId) {
@@ -783,8 +786,8 @@ class BuddyRepository extends ChangeNotifier {
           }
         }
 
-        // 2. If Booking Completed: Release Escrow to Buddy (minus 10% platform, 2% gateway, ₹2 UPI, AND any pending penalty debt)
-        if (newStatus == BookingStatus.completed) {
+        // 2. If meetup Completed: Release Escrow to Buddy (minus 10% platform, 2% gateway, ₹2 UPI, AND any pending penalty debt)
+        if (newStatus == MeetupStatus.completed) {
           final platformFee = (old.totalAmount * 0.10).roundToDouble();
           final gatewayFee = (old.totalAmount * 0.02).roundToDouble();
           const upiFee = 2.0;
@@ -845,7 +848,7 @@ class BuddyRepository extends ChangeNotifier {
         }
       }
 
-      final updated = Booking(
+      final updated = Meetup(
         id: old.id,
         clientId: old.clientId,
         clientName: old.clientName,
@@ -870,11 +873,11 @@ class BuddyRepository extends ChangeNotifier {
         penaltyAmount: penaltyAmount > 0 ? penaltyAmount : old.penaltyAmount,
         penaltyRecovered: penaltyRecovered > 0 ? penaltyRecovered : old.penaltyRecovered,
       );
-      _bookings[idx] = updated;
-      await _saveBookings();
+      _meetups[idx] = updated;
+      await _saveMeetups();
 
-      await SupabaseService.instance.updateBookingStatus(
-        bookingId,
+      await SupabaseService.instance.updateMeetupStatus(
+        meetupId,
         newStatus.name,
         startedAt: startedAt ?? old.startedAt,
         completedAt: completedAt ?? old.completedAt,
@@ -895,50 +898,50 @@ class BuddyRepository extends ChangeNotifier {
       final currentUid = _currentUser?.id;
 
       // Scenario: Auto-Expired notification
-      if (newStatus == BookingStatus.expired) {
+      if (newStatus == MeetupStatus.expired) {
         await NotificationService.instance.send(
           recipientId: old.clientId,
           senderId: old.buddyId,
           senderName: old.buddyName,
-          bookingId: old.id,
-          title: 'Booking Request Expired ⌛',
-          message: 'Your booking request with ${old.buddyName} expired as it reached 2 hours prior to schedule without confirmation. 100% of your escrow (₹${old.totalAmount.toInt()}) has been refunded to your wallet.',
-          type: 'booking_expired',
+          meetupId: old.id,
+          title: 'Meetup Request Expired ⌛',
+          message: 'Your meetup request with ${old.buddyName} expired as it reached 2 hours prior to schedule without confirmation. 100% of your escrow (₹${old.totalAmount.toInt()}) has been refunded to your wallet.',
+          type: 'meetup_expired',
           currentUserId: currentUid,
         );
         await NotificationService.instance.send(
           recipientId: old.buddyId,
           senderId: old.clientId,
           senderName: old.clientName,
-          bookingId: old.id,
-          title: 'Booking Request Expired ⌛',
-          message: 'The booking request from ${old.clientName} expired automatically because it was not confirmed 2 hours prior to meetup time.',
-          type: 'booking_expired',
+          meetupId: old.id,
+          title: 'Meetup Request Expired ⌛',
+          message: 'The meetup request from ${old.clientName} expired automatically because it was not confirmed 2 hours prior to meetup time.',
+          type: 'meetup_expired',
           currentUserId: currentUid,
         );
       }
 
       // Scenario 2: User1 receives notification when User2 accepts or declines
-      if (newStatus == BookingStatus.confirmed) {
+      if (newStatus == MeetupStatus.confirmed) {
         await NotificationService.instance.send(
           recipientId: old.clientId,
           senderId: old.buddyId,
           senderName: old.buddyName,
-          bookingId: old.id,
-          title: 'Booking Confirmed! 🎉',
-          message: '${old.buddyName} accepted your hangout request for ${old.activity} in ${old.city}.',
-          type: 'booking_accepted',
+          meetupId: old.id,
+          title: 'Meetup Confirmed! 🎉',
+          message: '${old.buddyName} accepted your meetup request for ${old.activity} in ${old.city}.',
+          type: 'meetup_accepted',
           currentUserId: currentUid,
         );
       }
 
-      // Scenario 3: User1 & User2 notification when booking is cancelled
-      if (newStatus == BookingStatus.cancelled) {
+      // Scenario 3: User1 & User2 notification when meetup is cancelled
+      if (newStatus == MeetupStatus.cancelled) {
         final isCancelledByBuddy = (cancelledByUserId ?? currentUid) == old.buddyId;
 
         if (isCancelledByBuddy) {
           final hoursUntilMeetup = old.dateTime.difference(DateTime.now()).inHours;
-          final isLastMinute = old.status == BookingStatus.confirmed && hoursUntilMeetup < 2;
+          final isLastMinute = old.status == MeetupStatus.confirmed && hoursUntilMeetup < 2;
 
           // Buddy declined or cancelled
           // Notification to User1 (client): clearly mentions User2 cancelled and any compensation bonus
@@ -946,12 +949,12 @@ class BuddyRepository extends ChangeNotifier {
             recipientId: old.clientId,
             senderId: old.buddyId,
             senderName: old.buddyName,
-            bookingId: old.id,
-            title: isLastMinute ? 'Booking Cancelled (₹50 Inconvenience Credit Added) 🎁' : 'Booking Cancelled ❌',
+            meetupId: old.id,
+            title: isLastMinute ? 'Meetup Cancelled (₹50 Inconvenience Credit Added) 🎁' : 'Meetup Cancelled ❌',
             message: isLastMinute
-                ? '${old.buddyName} cancelled your confirmed session with less than 2 hours remaining. 100% of your escrow has been refunded plus ₹50 inconvenience credit added to your wallet!'
-                : '${old.buddyName} has cancelled the booking with you. 100% of your escrow has been refunded to your wallet.',
-            type: 'booking_cancelled',
+                ? '${old.buddyName} cancelled your confirmed meetup with less than 2 hours remaining. 100% of your escrow has been refunded plus ₹50 inconvenience credit added to your wallet!'
+                : '${old.buddyName} has cancelled the meetup with you. 100% of your escrow has been refunded to your wallet.',
+            type: 'meetup_cancelled',
             currentUserId: currentUid,
           );
           // Notification to User2 (buddy): clearly confirms their own action
@@ -959,10 +962,10 @@ class BuddyRepository extends ChangeNotifier {
             recipientId: old.buddyId,
             senderId: old.clientId,
             senderName: old.clientName,
-            bookingId: old.id,
-            title: 'Booking Cancelled ❌',
-            message: 'You have cancelled the booking with ${old.clientName}.',
-            type: 'booking_cancelled',
+            meetupId: old.id,
+            title: 'Meetup Cancelled ❌',
+            message: 'You have cancelled the meetup with ${old.clientName}.',
+            type: 'meetup_cancelled',
             currentUserId: currentUid,
           );
         } else {
@@ -972,10 +975,10 @@ class BuddyRepository extends ChangeNotifier {
             recipientId: old.buddyId,
             senderId: old.clientId,
             senderName: old.clientName,
-            bookingId: old.id,
-            title: 'Booking Cancelled ❌',
-            message: '${old.clientName} has cancelled the booking with you.',
-            type: 'booking_cancelled',
+            meetupId: old.id,
+            title: 'Meetup Cancelled ❌',
+            message: '${old.clientName} has cancelled the meetup with you.',
+            type: 'meetup_cancelled',
             currentUserId: currentUid,
           );
           // Notification to User1 (client): clearly confirms their own action
@@ -983,25 +986,25 @@ class BuddyRepository extends ChangeNotifier {
             recipientId: old.clientId,
             senderId: old.buddyId,
             senderName: old.buddyName,
-            bookingId: old.id,
-            title: 'Booking Cancelled ❌',
-            message: 'You have cancelled the booking with ${old.buddyName}.',
-            type: 'booking_cancelled',
+            meetupId: old.id,
+            title: 'Meetup Cancelled ❌',
+            message: 'You have cancelled the meetup with ${old.buddyName}.',
+            type: 'meetup_cancelled',
             currentUserId: currentUid,
           );
         }
       }
 
       // Scenario 4: Meeting Starts (In Progress)
-      if (newStatus == BookingStatus.inProgress) {
+      if (newStatus == MeetupStatus.inProgress) {
         // Notification to User1 (client)
         await NotificationService.instance.send(
           recipientId: old.clientId,
           senderId: old.buddyId,
           senderName: old.buddyName,
-          bookingId: old.id,
+          meetupId: old.id,
           title: 'Meetup Started! ⏱️',
-          message: 'Your hangout session with ${old.buddyName} has officially begun.',
+          message: 'Your meetup with ${old.buddyName} has officially begun.',
           type: 'meetup_started',
           currentUserId: currentUid,
         );
@@ -1010,24 +1013,24 @@ class BuddyRepository extends ChangeNotifier {
           recipientId: old.buddyId,
           senderId: old.clientId,
           senderName: old.clientName,
-          bookingId: old.id,
+          meetupId: old.id,
           title: 'Meetup Started! ⏱️',
-          message: 'Your hangout session with ${old.clientName} has officially begun. Enjoy!',
+          message: 'Your meetup with ${old.clientName} has officially begun. Enjoy!',
           type: 'meetup_started',
           currentUserId: currentUid,
         );
       }
 
       // Scenario 4: Meeting Ends (Completed)
-      if (newStatus == BookingStatus.completed) {
+      if (newStatus == MeetupStatus.completed) {
         // Notification to User1 (client)
         await NotificationService.instance.send(
           recipientId: old.clientId,
           senderId: old.buddyId,
           senderName: old.buddyName,
-          bookingId: old.id,
+          meetupId: old.id,
           title: 'Meetup Concluded! ✨',
-          message: 'Your hangout session with ${old.buddyName} has ended. Don\'t forget to leave a review!',
+          message: 'Your meetup with ${old.buddyName} has ended. Don\'t forget to leave a review!',
           type: 'meetup_ended',
           currentUserId: currentUid,
         );
@@ -1036,7 +1039,7 @@ class BuddyRepository extends ChangeNotifier {
           recipientId: old.buddyId,
           senderId: old.clientId,
           senderName: old.clientName,
-          bookingId: old.id,
+          meetupId: old.id,
           title: 'Meetup Concluded! 💰',
           message: 'Meetup with ${old.clientName} successfully concluded. Your payout is scheduled for transfer.',
           type: 'meetup_ended',
@@ -1045,15 +1048,15 @@ class BuddyRepository extends ChangeNotifier {
       }
 
       // Scenario 5: Dispute happens
-      if (newStatus == BookingStatus.disputed) {
+      if (newStatus == MeetupStatus.disputed) {
         // Notification to User1 (client)
         await NotificationService.instance.send(
           recipientId: old.clientId,
           senderId: old.buddyId,
           senderName: old.buddyName,
-          bookingId: old.id,
-          title: 'Session Flagged for Dispute ⚠️',
-          message: 'You reported an early departure or dispute for the session with ${old.buddyName}. Payout has been paused.',
+          meetupId: old.id,
+          title: 'Meetup Flagged for Dispute ⚠️',
+          message: 'You reported an early departure or dispute for the meetup with ${old.buddyName}. Payout has been paused.',
           type: 'dispute',
           currentUserId: currentUid,
         );
@@ -1062,8 +1065,8 @@ class BuddyRepository extends ChangeNotifier {
           recipientId: old.buddyId,
           senderId: old.clientId,
           senderName: old.clientName,
-          bookingId: old.id,
-          title: 'Session Disputed ⚠️',
+          meetupId: old.id,
+          title: 'Meetup Disputed ⚠️',
           message: '${old.clientName} flagged an issue/early departure regarding the meetup. Support will review.',
           type: 'dispute',
           currentUserId: currentUid,
@@ -1074,30 +1077,30 @@ class BuddyRepository extends ChangeNotifier {
 
   /// Verify 4-digit start PIN and begin in-progress meetup session.
   /// Dynamically generates the 4-digit End PIN only upon successful start.
-  Future<bool> verifyAndStartMeetup(String bookingId, String enteredPin) async {
-    // 1. First attempt to check local booking
-    var idx = _bookings.indexWhere((b) => b.id == bookingId);
+  Future<bool> verifyAndStartMeetup(String meetupId, String enteredPin) async {
+    // 1. First attempt to check local meetup
+    var idx = _meetups.indexWhere((b) => b.id == meetupId);
     
-    // 2. If startPin is empty or booking not found, fetch latest directly from Supabase
-    if (idx < 0 || _bookings[idx].startPin.isEmpty) {
-      await loadRemoteBookings();
-      idx = _bookings.indexWhere((b) => b.id == bookingId);
+    // 2. If startPin is empty or meetup not found, fetch latest directly from Supabase
+    if (idx < 0 || _meetups[idx].startPin.isEmpty) {
+      await loadRemoteMeetups();
+      idx = _meetups.indexWhere((b) => b.id == meetupId);
     }
 
     if (idx < 0) return false;
 
-    var booking = _bookings[idx];
+    var meetup = _meetups[idx];
     final cleanEntered = enteredPin.trim();
-    final cleanStartPin = booking.startPin.trim();
+    final cleanStartPin = meetup.startPin.trim();
 
     // Verify PIN match
     if (cleanStartPin.isNotEmpty && cleanStartPin != cleanEntered) {
-      // Re-fetch once more in case client just generated/updated the booking on another device
-      await loadRemoteBookings();
-      final freshIdx = _bookings.indexWhere((b) => b.id == bookingId);
+      // Re-fetch once more in case client just generated/updated the meetup on another device
+      await loadRemoteMeetups();
+      final freshIdx = _meetups.indexWhere((b) => b.id == meetupId);
       if (freshIdx >= 0) {
-        booking = _bookings[freshIdx];
-        final freshPin = booking.startPin.trim();
+        meetup = _meetups[freshIdx];
+        final freshPin = meetup.startPin.trim();
         if (freshPin != cleanEntered) {
           return false;
         }
@@ -1110,9 +1113,9 @@ class BuddyRepository extends ChangeNotifier {
     // Generate End PIN dynamically using secure random (1000 - 9999) now that session starts
     final dynamicEndPin = (1000 + Random.secure().nextInt(9000)).toString();
 
-    await updateBookingStatus(
-      bookingId,
-      BookingStatus.inProgress,
+    await updateMeetupStatus(
+      meetupId,
+      MeetupStatus.inProgress,
       startedAt: now,
       endPin: dynamicEndPin,
     );
@@ -1120,19 +1123,19 @@ class BuddyRepository extends ChangeNotifier {
   }
 
   /// Verify 4-digit End PIN provided by client to buddy when meetup finishes
-  Future<bool> verifyAndEndMeetup(String bookingId, String enteredEndPin) async {
-    final idx = _bookings.indexWhere((b) => b.id == bookingId);
+  Future<bool> verifyAndEndMeetup(String meetupId, String enteredEndPin) async {
+    final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx < 0) return false;
 
-    final booking = _bookings[idx];
-    if (booking.endPin.trim() != enteredEndPin.trim()) {
+    final meetup = _meetups[idx];
+    if (meetup.endPin.trim() != enteredEndPin.trim()) {
       return false;
     }
 
     final now = DateTime.now();
-    await updateBookingStatus(
-      bookingId,
-      BookingStatus.completed,
+    await updateMeetupStatus(
+      meetupId,
+      MeetupStatus.completed,
       completedAt: now,
     );
     return true;
@@ -1140,22 +1143,22 @@ class BuddyRepository extends ChangeNotifier {
 
   /// Client reports companion left early or abandoned the session.
   /// Freezes payment, halts timer, and marks status as disputed.
-  Future<void> disputeSession(String bookingId, {String? reason}) async {
-    await updateBookingStatus(
-      bookingId,
-      BookingStatus.disputed,
+  Future<void> disputeSession(String meetupId, {String? reason}) async {
+    await updateMeetupStatus(
+      meetupId,
+      MeetupStatus.disputed,
     );
   }
 
   /// Buddy requests auto-completion when scheduled duration has elapsed
   /// and client left early or didn't share the End PIN.
-  Future<bool> autoCompleteSession(String bookingId) async {
-    final idx = _bookings.indexWhere((b) => b.id == bookingId);
+  Future<bool> autoCompleteSession(String meetupId) async {
+    final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx < 0) return false;
 
-    final booking = _bookings[idx];
-    final start = booking.startedAt ?? booking.dateTime;
-    final totalDuration = Duration(hours: booking.durationHours);
+    final meetup = _meetups[idx];
+    final start = meetup.startedAt ?? meetup.dateTime;
+    final totalDuration = Duration(hours: meetup.durationHours);
     final elapsed = DateTime.now().difference(start);
 
     // Verify duration has elapsed (or is within 1 minute of finishing)
@@ -1164,18 +1167,18 @@ class BuddyRepository extends ChangeNotifier {
     }
 
     final now = DateTime.now();
-    await updateBookingStatus(
-      bookingId,
-      BookingStatus.completed,
+    await updateMeetupStatus(
+      meetupId,
+      MeetupStatus.completed,
       completedAt: now,
     );
     return true;
   }
 
-  /// Check whether the current user has already submitted a review for this booking
-  bool hasReviewedBooking(String bookingId) {
+  /// Check whether the current user has already submitted a review for this meetup
+  bool hasReviewedMeetup(String meetupId) {
     if (_currentUser == null) return false;
-    return _reviews.any((r) => r.bookingId == bookingId && r.reviewerId == _currentUser!.id);
+    return _reviews.any((r) => r.meetupId == meetupId && r.reviewerId == _currentUser!.id);
   }
 
   /// Get all reviews for a specific user
@@ -1206,7 +1209,7 @@ class BuddyRepository extends ChangeNotifier {
 
   /// Submit a star rating & written review for a completed hangout session
   Future<bool> submitReview({
-    required String bookingId,
+    required String meetupId,
     required String targetUserId,
     required int rating,
     required String comment,
@@ -1215,7 +1218,7 @@ class BuddyRepository extends ChangeNotifier {
 
     final review = Review(
       id: 'rev_${DateTime.now().millisecondsSinceEpoch}',
-      bookingId: bookingId,
+      meetupId: meetupId,
       reviewerId: _currentUser!.id,
       reviewerName: _currentUser!.fullName,
       reviewerAvatarUrl: _currentUser!.avatarUrl,
@@ -1256,7 +1259,7 @@ class BuddyRepository extends ChangeNotifier {
       recipientId: targetUserId,
       senderId: _currentUser!.id,
       senderName: _currentUser!.fullName,
-      bookingId: bookingId,
+      meetupId: meetupId,
       title: 'New Review Received! ⭐',
       message: '${_currentUser!.fullName} left you a $rating-star review: "${comment.trim()}"',
       type: 'review',
@@ -1268,14 +1271,14 @@ class BuddyRepository extends ChangeNotifier {
 
   /// Get actual completed meetup sessions count for a user (either as buddy or client)
   int getCompletedSessionsCount(String userId) {
-    // 1. Calculate from local live bookings list
-    final liveCount = _bookings.where((b) =>
+    // 1. Calculate from local live meetups list
+    final liveCount = _meetups.where((b) =>
         (b.buddyId == userId || b.clientId == userId) &&
-        b.status == BookingStatus.completed).length;
+        b.status == MeetupStatus.completed).length;
 
-    // 2. Combine with buddy base completedBookings if available
+    // 2. Combine with buddy base completedmeetups if available
     final buddy = _buddies.where((b) => b.id == userId).firstOrNull;
-    final baseCount = buddy?.completedBookings ?? 0;
+    final baseCount = buddy?.completedMeetups ?? 0;
 
     return liveCount > baseCount ? liveCount : baseCount;
   }
@@ -1308,6 +1311,9 @@ class BuddyRepository extends ChangeNotifier {
     String city = 'All India',
     String? category,
     double? maxPrice,
+    String? gender,
+    int? minAge,
+    int? maxAge,
   }) {
     final currentUserId = _currentUser?.id;
     return _buddies.where((b) {
@@ -1320,6 +1326,18 @@ class BuddyRepository extends ChangeNotifier {
       if (city != 'All India' && city.isNotEmpty && b.city != city) return false;
       if (category != null && category.isNotEmpty && !b.categories.contains(category)) {
         return false;
+      }
+      if (gender != null && gender.isNotEmpty && gender != 'All Genders') {
+        if (b.gender.isNotEmpty && b.gender.toLowerCase() != gender.toLowerCase()) {
+          return false;
+        }
+      }
+      if (minAge != null || maxAge != null) {
+        final age = b.ageInYearsAndMonths?['years'];
+        if (age != null) {
+          if (minAge != null && age < minAge) return false;
+          if (maxAge != null && age > maxAge) return false;
+        }
       }
       if (maxPrice != null && b.hourlyRate > maxPrice) return false;
       if (query.isNotEmpty) {
@@ -1361,7 +1379,7 @@ class BuddyRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Permanently delete user account and wipe session & bookings
+  /// Permanently delete user account and wipe session & meetups
   Future<void> deleteAccount() async {
     try {
       await _googleSignIn.disconnect();
@@ -1372,7 +1390,7 @@ class BuddyRepository extends ChangeNotifier {
     if (_currentUser != null) {
       final deleteId = _currentUser!.id;
       _buddies.removeWhere((b) => b.id == deleteId);
-      _bookings.removeWhere((b) => b.clientId == deleteId || b.buddyId == deleteId);
+      _meetups.removeWhere((b) => b.clientId == deleteId || b.buddyId == deleteId);
       // Delete from Supabase
       await SupabaseService.instance.deleteProfile(deleteId);
     }
@@ -1380,7 +1398,7 @@ class BuddyRepository extends ChangeNotifier {
     _currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('cached_user_profile');
-    await prefs.remove('cached_bookings');
+    await prefs.remove('cached_meetups');
     _wishlistBuddyIds.clear();
     await prefs.remove('cached_wishlist');
     notifyListeners();
@@ -1393,10 +1411,10 @@ class BuddyRepository extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _saveBookings() async {
+  Future<void> _saveMeetups() async {
     final prefs = await SharedPreferences.getInstance();
-    final list = _bookings.map((b) => jsonEncode(b.toJson())).toList();
-    await prefs.setStringList('cached_bookings', list);
+    final list = _meetups.map((b) => jsonEncode(b.toJson())).toList();
+    await prefs.setStringList('cached_meetups', list);
     notifyListeners();
   }
 }

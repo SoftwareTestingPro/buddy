@@ -96,7 +96,7 @@ class PlanRequiredDialog extends StatelessWidget {
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Active membership required to request & confirm bookings',
+                          'Active membership required to request & confirm meetups',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.primary),
                         ),
                       ),

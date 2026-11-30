@@ -6,7 +6,7 @@ import '../auth/google_auth_dialog.dart';
 import '../auth/profile_setup_screen.dart';
 import 'become_a_buddy_screen.dart';
 import 'account_settings_screen.dart';
-import '../booking/my_bookings_screen.dart';
+import '../meetup/my_meetups_screen.dart';
 import '../plans/membership_plans_screen.dart';
 import 'wishlist_screen.dart';
 
@@ -50,7 +50,7 @@ class ProfileTabScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Have questions or need assistance with your bookings?', style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary)),
+            Text('Have questions or need assistance with your meetups?', style: TextStyle(fontSize: 13.5, color: AppTheme.textSecondary)),
             SizedBox(height: 16),
             Row(
               children: [
@@ -227,7 +227,7 @@ class ProfileTabScreen extends StatelessWidget {
                                       );
                                     },
                                     child: const Text(
-                                      'Sign in to manage your profile & bookings',
+                                      'Sign in to manage your profile & meetups',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600,
@@ -396,7 +396,7 @@ class ProfileTabScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text(
-                                    'Get booking updates on your mobile!',
+                                    'Get meetup updates on your mobile!',
                                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
                                   ),
                                   const SizedBox(height: 4),
@@ -434,23 +434,23 @@ class ProfileTabScreen extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
 
-                    // 3. Primary Sections: Bookings, Passes, & Rewards
+                    // 3. Primary Sections: Meetups, Passes, & Rewards
                     _buildMenuCard(
                       children: [
                         _buildMenuItem(
-                          icon: Icons.confirmation_number_outlined,
+                          icon: Icons.handshake_outlined,
                           iconColor: const Color(0xFF6366F1),
-                          title: 'Your Bookings & Hangouts',
-                          subtitle: isAuth ? '${repo.bookings.length} scheduled sessions' : 'View booking history',
+                          title: 'My Meetups & Plans',
+                          subtitle: isAuth ? '${repo.meetups.length} scheduled meetups' : 'View meetup history',
                           onTap: () {
                             if (!isAuth) {
                               showDialog(context: context, builder: (_) => const GoogleAuthDialog());
                               return;
                             }
-                            repo.loadRemoteBookings();
+                            repo.loadRemoteMeetups();
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (context) => const MyBookingsScreen(showAppBar: true),
+                                builder: (context) => const MyMeetupsScreen(showAppBar: true),
                               ),
                             );
                           },
@@ -459,7 +459,7 @@ class ProfileTabScreen extends StatelessWidget {
                           icon: Icons.workspace_premium_outlined,
                           iconColor: const Color(0xFFD97706),
                           title: 'Membership Passes & Plans',
-                          subtitle: isAuth ? 'Active: ${user.activePlanId ?? "Free Explorer"}' : 'Unlock booking access',
+                          subtitle: isAuth ? 'Active: ${user.activePlanId ?? "Free Explorer"}' : 'Unlock meetup access',
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
@@ -570,7 +570,7 @@ class ProfileTabScreen extends StatelessWidget {
                                 '1. Always meet in busy public venues (cafes, malls, restaurants, parks).\n\n'
                                 '2. Never share personal banking details or transfer funds outside Buddy.\n\n'
                                 '3. Inform a trusted friend or family member about your meetup plans.\n\n'
-                                '4. Use the in-app Help & SOS emergency button in "Bookings" whenever needed.\n\n'
+                                '4. Use the in-app Help & SOS emergency button in "My Meetups" whenever needed.\n\n'
                                 '5. Mutual respect is strictly enforced across the Buddy network.',
                           ),
                         ),
@@ -596,7 +596,7 @@ class ProfileTabScreen extends StatelessWidget {
                             title: 'Privacy Policy',
                             content:
                                 'Buddy respects your personal data. We only collect essential profile information (name, city, state, contact info) to facilitate safe meetups.\n\n'
-                                'Your exact phone number and booking specifics are securely shared only with confirmed companions. We never sell your personal data to third parties.',
+                                'Your exact phone number and meetup specifics are securely shared only with confirmed companions. We never sell your personal data to third parties.',
                           ),
                         ),
                       ],

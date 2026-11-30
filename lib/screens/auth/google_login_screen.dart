@@ -160,7 +160,7 @@ class _GoogleLoginScreenState extends State<GoogleLoginScreen> {
                           children: [
                             _FeatureRow(icon: Icons.verified_user_rounded, text: 'Mandatory Real Google Identity Verification'),
                             SizedBox(height: 10),
-                            _FeatureRow(icon: Icons.shield_rounded, text: 'Zero Phone Number Sharing until Booking'),
+                            _FeatureRow(icon: Icons.shield_rounded, text: 'Zero Phone Number Sharing until Meetup'),
                             SizedBox(height: 10),
                             _FeatureRow(icon: Icons.favorite_rounded, text: '100% Public & Safe Hangout Meetups'),
                           ],

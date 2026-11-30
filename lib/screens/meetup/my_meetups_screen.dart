@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/booking.dart';
+import '../../models/meetup.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
@@ -8,12 +8,12 @@ import '../explore/buddy_detail_screen.dart';
 import '../../widgets/meetup_session_timer_card.dart';
 import '../../widgets/review_submission_dialog.dart';
 
-class MyBookingsScreen extends StatelessWidget {
+class MyMeetupsScreen extends StatelessWidget {
   final bool showAppBar;
 
-  const MyBookingsScreen({super.key, this.showAppBar = false});
+  const MyMeetupsScreen({super.key, this.showAppBar = false});
 
-  static String _formatBookingDateTime(DateTime dt, int durationHours) {
+  static String _formatMeetupDateTime(DateTime dt, int durationHours) {
     // Explicitly convert UTC or server timestamps to Indian Standard Time (IST, UTC+5:30)
     final istDt = dt.isUtc ? dt.add(const Duration(hours: 5, minutes: 30)) : dt.toLocal();
     final hour12 = istDt.hour == 0 ? 12 : (istDt.hour > 12 ? istDt.hour - 12 : istDt.hour);
@@ -24,9 +24,9 @@ class MyBookingsScreen extends StatelessWidget {
     return '$dayStr/$monthStr/${istDt.year} at $hour12:$minuteStr $period IST ($durationHours hrs)';
   }
 
-  static Future<void> _openBuddyProfile(BuildContext context, Booking booking) async {
+  static Future<void> _openBuddyProfile(BuildContext context, Meetup meetup) async {
     final repo = BuddyRepository.instance;
-    final buddy = await repo.getBuddyById(booking.buddyId);
+    final buddy = await repo.getBuddyById(meetup.buddyId);
     if (!context.mounted) return;
 
     if (buddy != null) {
@@ -36,16 +36,16 @@ class MyBookingsScreen extends StatelessWidget {
         ),
       );
     } else {
-      // If full buddy record is not present, construct profile from booking info
+      // If full buddy record is not present, construct profile from meetup info
       final fallbackBuddy = UserProfile(
-        id: booking.buddyId,
-        fullName: booking.buddyName,
+        id: meetup.buddyId,
+        fullName: meetup.buddyName,
         email: '',
         phoneNumber: '',
-        city: booking.city,
-        hourlyRate: booking.hourlyRate,
-        categories: [booking.activity],
-        bio: 'Local companion based in ${booking.city}.',
+        city: meetup.city,
+        hourlyRate: meetup.hourlyRate,
+        categories: [meetup.activity],
+        bio: 'Local companion based in ${meetup.city}.',
       );
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -55,9 +55,9 @@ class MyBookingsScreen extends StatelessWidget {
     }
   }
 
-  static Future<void> _openClientProfile(BuildContext context, Booking booking) async {
+  static Future<void> _openClientProfile(BuildContext context, Meetup meetup) async {
     final repo = BuddyRepository.instance;
-    final client = await repo.getBuddyById(booking.clientId);
+    final client = await repo.getBuddyById(meetup.clientId);
     if (!context.mounted) return;
 
     if (client != null) {
@@ -67,14 +67,14 @@ class MyBookingsScreen extends StatelessWidget {
         ),
       );
     } else {
-      // If full record not in cache, construct profile from booking info
+      // If full record not in cache, construct profile from meetup info
       final fallbackClient = UserProfile(
-        id: booking.clientId,
-        fullName: booking.clientName,
+        id: meetup.clientId,
+        fullName: meetup.clientName,
         email: '',
         phoneNumber: '',
-        city: booking.city,
-        bio: 'Companion seeker based in ${booking.city}.',
+        city: meetup.city,
+        bio: 'Companion seeker based in ${meetup.city}.',
       );
       Navigator.of(context).push(
         MaterialPageRoute(
@@ -84,7 +84,7 @@ class MyBookingsScreen extends StatelessWidget {
     }
   }
 
-  static Future<void> _showStartPinVerificationDialog(BuildContext context, Booking booking) async {
+  static Future<void> _showStartPinVerificationDialog(BuildContext context, Meetup meetup) async {
     final pinController = TextEditingController();
     String? errorMessage;
     bool isSubmitting = false;
@@ -101,7 +101,7 @@ class MyBookingsScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.pin_rounded, color: AppTheme.primary, size: 24),
                   SizedBox(width: 8),
-                  Text('Start Meetup Session', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                  Text('Start Meetup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                 ],
               ),
               content: Column(
@@ -109,7 +109,7 @@ class MyBookingsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Ask ${booking.clientName} for their 4-digit start PIN to confirm you both met in person at the venue.',
+                    'Ask ${meetup.clientName} for their 4-digit start PIN to confirm you both met in person at the venue.',
                     style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.4),
                   ),
                   const SizedBox(height: 18),
@@ -165,14 +165,14 @@ class MyBookingsScreen extends StatelessWidget {
                             errorMessage = null;
                           });
 
-                          final success = await BuddyRepository.instance.verifyAndStartMeetup(booking.id, entered);
+                          final success = await BuddyRepository.instance.verifyAndStartMeetup(meetup.id, entered);
 
                           if (ctx.mounted) {
                             if (success) {
                               Navigator.of(ctx).pop();
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Meetup verified! Timer started for ${booking.durationHours} hours.'),
+                                  content: Text('Meetup verified! Timer started for ${meetup.durationHours} hours.'),
                                   backgroundColor: AppTheme.success,
                                 ),
                               );
@@ -205,9 +205,9 @@ class MyBookingsScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _showSuggestNewTimeDialog(BuildContext context, Booking booking) async {
-    DateTime suggestedDate = booking.dateTime;
-    TimeOfDay suggestedTime = TimeOfDay.fromDateTime(booking.dateTime.add(const Duration(hours: 2)));
+  static Future<void> _showSuggestNewTimeDialog(BuildContext context, Meetup meetup) async {
+    DateTime suggestedDate = meetup.dateTime;
+    TimeOfDay suggestedTime = TimeOfDay.fromDateTime(meetup.dateTime.add(const Duration(hours: 2)));
 
     await showDialog(
       context: context,
@@ -228,7 +228,7 @@ class MyBookingsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Busy or unavailable at the requested time? Propose an alternate slot to ${booking.clientName}:',
+                    'Busy or unavailable at the requested time? Propose an alternate slot to ${meetup.clientName}:',
                     style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
                   ),
                   const SizedBox(height: 16),
@@ -288,9 +288,9 @@ class MyBookingsScreen extends StatelessWidget {
                       suggestedTime.minute,
                     );
 
-                    // Update booking date & send notification to client
-                    await BuddyRepository.instance.rescheduleBooking(
-                      booking.id,
+                    // Update meetup date & send notification to client
+                    await BuddyRepository.instance.rescheduleMeetup(
+                      meetup.id,
                       newDateTime,
                       suggestedByUserId: BuddyRepository.instance.currentUser?.id ?? '',
                     );
@@ -298,7 +298,7 @@ class MyBookingsScreen extends StatelessWidget {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
-                          content: Text('Alternate time proposed to ${booking.clientName}!'),
+                          content: Text('Alternate time proposed to ${meetup.clientName}!'),
                           backgroundColor: AppTheme.success,
                         ),
                       );
@@ -319,17 +319,17 @@ class MyBookingsScreen extends StatelessWidget {
     );
   }
 
-  static Future<void> _confirmCancelBooking(BuildContext context, Booking booking) async {
+  static Future<void> _confirmCancelMeetup(BuildContext context, Meetup meetup) async {
     final currentUid = BuddyRepository.instance.currentUser?.id;
-    final isBuddy = currentUid == booking.buddyId;
-    final hoursUntil = booking.dateTime.difference(DateTime.now()).inHours;
+    final isBuddy = currentUid == meetup.buddyId;
+    final hoursUntil = meetup.dateTime.difference(DateTime.now()).inHours;
 
     String currentChargesSummary = '';
     String policyRules = '';
 
     if (isBuddy) {
       // User 2 (Companion) Cancellation
-      if (booking.status == BookingStatus.pending) {
+      if (meetup.status == MeetupStatus.pending) {
         currentChargesSummary = 'Current Penalty: ₹0 (Request not confirmed yet)';
         policyRules =
             '• Pending Requests: Free to decline or cancel with 0 penalty.\n'
@@ -339,34 +339,34 @@ class MyBookingsScreen extends StatelessWidget {
         currentChargesSummary = '⚠️ Penalty to be charged: ₹150 (Last-minute cancellation)';
         policyRules =
             '• You are cancelling less than 2 hours before the meetup.\n'
-            '• A ₹150 penalty will be recorded and automatically deducted from your next session payout.\n'
+            '• A ₹150 penalty will be recorded and automatically deducted from your next meetup payout.\n'
             '• Late cancellations negatively impact client meetup plans and partner rating.';
       } else {
-        currentChargesSummary = '⚠️ Penalty to be charged: ₹50 (Early cancellation of confirmed session)';
+        currentChargesSummary = '⚠️ Penalty to be charged: ₹50 (Early cancellation of confirmed meetup)';
         policyRules =
             '• You are cancelling more than 2 hours prior.\n'
-            '• A ₹50 penalty will be recorded and deducted from your next session payout.\n'
+            '• A ₹50 penalty will be recorded and deducted from your next meetup payout.\n'
             '• The slot will be released and marked as cancelled.';
       }
     } else {
       // User 1 (Client) Cancellation
-      if (booking.status == BookingStatus.pending) {
-        currentChargesSummary = 'Current Deduction: ₹0 (100% Full Refund of ₹${booking.totalAmount.toInt()})';
+      if (meetup.status == MeetupStatus.pending) {
+        currentChargesSummary = 'Current Deduction: ₹0 (100% Full Refund of ₹${meetup.totalAmount.toInt()})';
         policyRules =
             '• Pending Requests: 100% full refund credited immediately.\n'
             '• Confirmed (> 2 hours prior): 95% refund (5% gateway/admin fee).\n'
             '• Confirmed (< 2 hours prior): 70% refund (30% late cancellation fee).';
       } else if (hoursUntil < 2) {
-        final penalty = (booking.totalAmount * 0.30).roundToDouble();
-        final refund = (booking.totalAmount - penalty).clamp(0.0, double.infinity);
+        final penalty = (meetup.totalAmount * 0.30).roundToDouble();
+        final refund = (meetup.totalAmount - penalty).clamp(0.0, double.infinity);
         currentChargesSummary = '⚠️ Late Fee (30%): -₹${penalty.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
         policyRules =
             '• Cancelling within 2 hours of the scheduled meetup.\n'
             '• 30% late fee applies to compensate your companion for holding their schedule.\n'
             '• 70% (₹${refund.toInt()}) will be refunded to your wallet immediately.';
       } else {
-        final fee = (booking.totalAmount * 0.05).roundToDouble();
-        final refund = (booking.totalAmount - fee).clamp(0.0, double.infinity);
+        final fee = (meetup.totalAmount * 0.05).roundToDouble();
+        final refund = (meetup.totalAmount - fee).clamp(0.0, double.infinity);
         currentChargesSummary = 'Processing Fee (5%): -₹${fee.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
         policyRules =
             '• Cancelling more than 2 hours prior.\n'
@@ -383,7 +383,7 @@ class MyBookingsScreen extends StatelessWidget {
           children: [
             Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 24),
             const SizedBox(width: 8),
-            const Text('Cancel Booking?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            const Text('Cancel Meetup?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
           ],
         ),
         content: Column(
@@ -391,7 +391,7 @@ class MyBookingsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Session on ${booking.dateTime.day}/${booking.dateTime.month}/${booking.dateTime.year} with ${isBuddy ? booking.clientName : booking.buddyName}:',
+              'Meetup on ${meetup.dateTime.day}/${meetup.dateTime.month}/${meetup.dateTime.year} with ${isBuddy ? meetup.clientName : meetup.buddyName}:',
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
             ),
             const SizedBox(height: 12),
@@ -420,7 +420,7 @@ class MyBookingsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep Booking', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: const Text('Keep meetup', style: TextStyle(fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -436,15 +436,15 @@ class MyBookingsScreen extends StatelessWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      await BuddyRepository.instance.updateBookingStatus(
-        booking.id,
-        BookingStatus.cancelled,
+      await BuddyRepository.instance.updateMeetupStatus(
+        meetup.id,
+        MeetupStatus.cancelled,
         cancelledByUserId: currentUid,
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Booking has been cancelled.'),
+            content: Text('Meetup request has been cancelled.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -471,12 +471,12 @@ class MyBookingsScreen extends StatelessWidget {
                   const Icon(Icons.lock_outline_rounded, size: 54, color: AppTheme.textMuted),
                   const SizedBox(height: 16),
                   const Text(
-                    'Sign In to View Your Bookings',
+                    'Sign In to View Your Meetups',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Access your scheduled hangout sessions, meeting points, and buddy contact details.',
+                    'Access your scheduled meetups, public meeting points, and buddy contact details.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                   ),
@@ -496,11 +496,11 @@ class MyBookingsScreen extends StatelessWidget {
           );
         }
 
-        final bookings = repo.bookings;
+        final meetups = repo.meetups;
 
-        if (bookings.isEmpty) {
+        if (meetups.isEmpty) {
           return RefreshIndicator(
-            onRefresh: () => repo.loadRemoteBookings(),
+            onRefresh: () => repo.loadRemoteMeetups(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
@@ -513,10 +513,10 @@ class MyBookingsScreen extends StatelessWidget {
                       children: [
                         Icon(Icons.calendar_today_outlined, size: 54, color: AppTheme.textMuted),
                         SizedBox(height: 16),
-                        Text('No Bookings Yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        Text('No Meetups Yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 8),
                         Text(
-                          'Browse verified buddies and request your first meetup!',
+                          'Browse verified buddies and schedule your first meetup!',
                           style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                         ),
                       ],
@@ -529,13 +529,13 @@ class MyBookingsScreen extends StatelessWidget {
         }
 
         return RefreshIndicator(
-          onRefresh: () => repo.loadRemoteBookings(),
+          onRefresh: () => repo.loadRemoteMeetups(),
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
-            itemCount: bookings.length,
+            itemCount: meetups.length,
           itemBuilder: (context, index) {
-            final b = bookings[index];
+            final b = meetups[index];
             return Container(
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(16),
@@ -557,38 +557,38 @@ class MyBookingsScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: b.status == BookingStatus.completed
+                          color: b.status == MeetupStatus.completed
                               ? const Color(0xFFDCFCE7) // Rich clear green background
-                              : (b.status == BookingStatus.confirmed
+                              : (b.status == MeetupStatus.confirmed
                                   ? const Color(0xFFE0F2FE) // Clear soft blue for confirmed
-                                  : (b.status == BookingStatus.inProgress
+                                  : (b.status == MeetupStatus.inProgress
                                       ? const Color(0xFF6366F1).withOpacity(0.12)
-                                      : (b.status == BookingStatus.disputed
+                                      : (b.status == MeetupStatus.disputed
                                           ? Colors.orange.withOpacity(0.15)
-                                          : (b.status == BookingStatus.pending
+                                          : (b.status == MeetupStatus.pending
                                               ? AppTheme.warning.withOpacity(0.12)
                                               : Colors.red.withOpacity(0.12))))),
                           borderRadius: BorderRadius.circular(12),
-                          border: b.status == BookingStatus.completed
+                          border: b.status == MeetupStatus.completed
                               ? Border.all(color: const Color(0xFF86EFAC), width: 1)
                               : null,
                         ),
                         child: Text(
-                          b.status == BookingStatus.inProgress
+                          b.status == MeetupStatus.inProgress
                               ? 'IN PROGRESS'
-                              : (b.status == BookingStatus.disputed ? 'DISPUTED' : b.status.name.toUpperCase()),
+                              : (b.status == MeetupStatus.disputed ? 'DISPUTED' : b.status.name.toUpperCase()),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: b.status == BookingStatus.completed
+                            color: b.status == MeetupStatus.completed
                                 ? const Color(0xFF15803D) // Dark green text on green background
-                                : (b.status == BookingStatus.confirmed
+                                : (b.status == MeetupStatus.confirmed
                                     ? const Color(0xFF0369A1)
-                                    : (b.status == BookingStatus.inProgress
+                                    : (b.status == MeetupStatus.inProgress
                                         ? const Color(0xFF4F46E5)
-                                        : (b.status == BookingStatus.disputed
+                                        : (b.status == MeetupStatus.disputed
                                             ? Colors.orange.shade900
-                                            : (b.status == BookingStatus.pending
+                                            : (b.status == MeetupStatus.pending
                                                 ? AppTheme.warning
                                                 : Colors.red.shade700)))),
                           ),
@@ -664,7 +664,7 @@ class MyBookingsScreen extends StatelessWidget {
                       const Icon(Icons.access_time_rounded, size: 15, color: AppTheme.textMuted),
                       const SizedBox(width: 5),
                       Text(
-                        _formatBookingDateTime(b.dateTime, b.durationHours),
+                        _formatMeetupDateTime(b.dateTime, b.durationHours),
                         style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                       ),
                     ],
@@ -717,11 +717,11 @@ class MyBookingsScreen extends StatelessWidget {
                   const Divider(height: 20, color: AppTheme.cardBorder),
 
                   // 1. Live Countdown Timer if session is currently In Progress
-                  if (b.status == BookingStatus.inProgress)
-                    MeetupSessionTimerCard(booking: b),
+                  if (b.status == MeetupStatus.inProgress)
+                    MeetupSessionTimerCard(meetup: b),
 
                   // Prominent Cancellation Notice identifying who cancelled to avoid misunderstanding
-                  if (b.status == BookingStatus.cancelled) ...[
+                  if (b.status == MeetupStatus.cancelled) ...[
                     Builder(
                       builder: (context) {
                         final currentUid = repo.currentUser?.id;
@@ -742,7 +742,7 @@ class MyBookingsScreen extends StatelessWidget {
                           roleTag = 'Client';
                         } else {
                           cancelledByName = 'Participant';
-                          roleTag = 'Booking';
+                          roleTag = 'meetup';
                         }
 
                         final bool isCurrentUserCanceller = currentUid != null && currentUid == b.cancelledByUserId;
@@ -788,7 +788,7 @@ class MyBookingsScreen extends StatelessWidget {
                                     const SizedBox(height: 2),
                                     Text(
                                       isCurrentUserCanceller
-                                          ? 'You cancelled this booking request.'
+                                          ? 'You cancelled this meetup request.'
                                           : '$cancelledByName initiated cancellation for this session.',
                                       style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
                                     ),
@@ -814,7 +814,7 @@ class MyBookingsScreen extends StatelessWidget {
                   ],
 
                   // 2. Start PIN Display for the Client when Confirmed
-                  if (repo.currentUser != null && repo.currentUser!.id == b.clientId && b.status == BookingStatus.confirmed) ...[
+                  if (repo.currentUser != null && repo.currentUser!.id == b.clientId && b.status == MeetupStatus.confirmed) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 12),
@@ -874,7 +874,7 @@ class MyBookingsScreen extends StatelessWidget {
                   ],
 
                   // 3. Start PIN Entry Button for the Buddy when Confirmed
-                  if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == BookingStatus.confirmed) ...[
+                  if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == MeetupStatus.confirmed) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 12),
@@ -921,14 +921,14 @@ class MyBookingsScreen extends StatelessWidget {
                   ],
 
                   // 4. If the current logged in user is the buddy and status is pending, show Confirm & Decline actions with Expiry Countdown
-                  if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == BookingStatus.pending) ...[
+                  if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == MeetupStatus.pending) ...[
                     Builder(
                       builder: (context) {
                         final autoExpireAt = b.autoExpiryDeadline;
                         final remaining = autoExpireAt.difference(DateTime.now());
                         final remainingHours = remaining.inHours;
                         final remainingMinutes = remaining.inMinutes % 60;
-                        final isShortNotice = b.isShortNoticeOrBoundaryBooking;
+                        final isShortNotice = b.isShortNoticeOrBoundaryMeetup;
 
                         final timerText = remaining.isNegative
                             ? 'Expiring immediately'
@@ -985,12 +985,12 @@ class MyBookingsScreen extends StatelessWidget {
                       children: [
                         Expanded(
                           child: _ConfirmAvailabilityButton(
-                            bookingId: b.id,
+                            MeetupId: b.id,
                             onConfirmed: () {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Booking accepted! Slot confirmed.'),
+                                    content: Text('meetup accepted! Slot confirmed.'),
                                     backgroundColor: AppTheme.success,
                                   ),
                                 );
@@ -1015,11 +1015,11 @@ class MyBookingsScreen extends StatelessWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: _DeclineSlotButton(
-                            bookingId: b.id,
+                            MeetupId: b.id,
                             onDeclined: () {
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Booking declined.')),
+                                  const SnackBar(content: Text('meetup declined.')),
                                 );
                               }
                             },
@@ -1032,18 +1032,18 @@ class MyBookingsScreen extends StatelessWidget {
                   // Realistic Payment & Payout Breakdown (Platform fee 10%, Gateway fee 2%, UPI Disbursal)
                   Builder(
                     builder: (context) {
-                      final isBuddyOfBooking = repo.currentUser != null && repo.currentUser!.id == b.buddyId;
-                      final isCompleted = b.status == BookingStatus.completed;
+                      final isBuddyOfMeetup = repo.currentUser != null && repo.currentUser!.id == b.buddyId;
+                      final isCompleted = b.status == MeetupStatus.completed;
 
                       // Accounting calculations:
-                      final grossAmount = b.totalAmount; // Base booking amount
+                      final grossAmount = b.totalAmount; // Base meetup amount
                       final platformFee = (grossAmount * 0.10).roundToDouble(); // 10% platform fee
                       final gatewayFee = (grossAmount * 0.02).roundToDouble(); // 2% payment gateway processing fee
                       const upiFee = 2.0; // Flat ₹2 instant UPI payout gateway fee
                       const handlingFee = 15.0; // ₹15 platform safety & escrow handling fee
 
                       // Net received by User 2 (Companion):
-                      // Gross booking - 10% Platform commission - 2% Payment Gateway Fee - ₹2 UPI payout fee
+                      // Gross meetup - 10% Platform commission - 2% Payment Gateway Fee - ₹2 UPI payout fee
                       final buddyNetPayout = (grossAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
 
                       return Container(
@@ -1072,7 +1072,7 @@ class MyBookingsScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      isBuddyOfBooking
+                                      isBuddyOfMeetup
                                           ? (isCompleted ? 'Payout Receipt (Disbursed to UPI)' : 'Estimated Payout Breakup')
                                           : (isCompleted ? 'Payment Receipt (Settled via Escrow)' : 'Escrow Payment Breakup'),
                                       style: TextStyle(
@@ -1092,7 +1092,7 @@ class MyBookingsScreen extends StatelessWidget {
                                   child: Text(
                                     isCompleted
                                         ? 'Settled'
-                                      : (b.status == BookingStatus.cancelled
+                                      : (b.status == MeetupStatus.cancelled
                                           ? (b.penaltyAmount > 0 ? 'Cancelled (Penalty ₹${b.penaltyAmount.toInt()})' : 'Refunded')
                                           : 'Held in Escrow'),
                                     style: TextStyle(
@@ -1118,7 +1118,7 @@ class MyBookingsScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            if (isBuddyOfBooking) ...[
+                            if (isBuddyOfMeetup) ...[
                               const SizedBox(height: 4),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1276,10 +1276,10 @@ class MyBookingsScreen extends StatelessWidget {
                       Row(
                         children: [
                           // If session is completed, show Rate & Review button for both User1 and User2
-                          if (b.status == BookingStatus.completed) ...[
+                          if (b.status == MeetupStatus.completed) ...[
                             Builder(
                               builder: (context) {
-                                final alreadyReviewed = repo.hasReviewedBooking(b.id);
+                                final alreadyReviewed = repo.hasReviewedMeetup(b.id);
                                 return ElevatedButton.icon(
                                   onPressed: alreadyReviewed
                                       ? null
@@ -1310,9 +1310,9 @@ class MyBookingsScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                           ],
-                          if (b.status != BookingStatus.cancelled && b.status != BookingStatus.completed)
+                          if (b.status != MeetupStatus.cancelled && b.status != MeetupStatus.completed)
                             TextButton.icon(
-                              onPressed: () => _confirmCancelBooking(context, b),
+                              onPressed: () => _confirmCancelMeetup(context, b),
                               style: TextButton.styleFrom(
                                 foregroundColor: Colors.red.shade700,
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -1320,7 +1320,7 @@ class MyBookingsScreen extends StatelessWidget {
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               ),
                               icon: const Icon(Icons.cancel_outlined, size: 15),
-                              label: const Text('Cancel Booking', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              label: const Text('Cancel meetup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             ),
                           const SizedBox(width: 8),
                           OutlinedButton(
@@ -1353,7 +1353,7 @@ class MyBookingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
       appBar: AppBar(
-        title: const Text('Your Bookings & Hangouts'),
+        title: const Text('Your meetups & Hangouts'),
         leading: canPop
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_rounded),
@@ -1370,11 +1370,11 @@ class MyBookingsScreen extends StatelessWidget {
 }
 
 class _ConfirmAvailabilityButton extends StatefulWidget {
-  final String bookingId;
+  final String MeetupId;
   final VoidCallback onConfirmed;
 
   const _ConfirmAvailabilityButton({
-    required this.bookingId,
+    required this.MeetupId,
     required this.onConfirmed,
   });
 
@@ -1392,9 +1392,9 @@ class _ConfirmAvailabilityButtonState extends State<_ConfirmAvailabilityButton> 
           ? null
           : () async {
               setState(() => _isLoading = true);
-              await BuddyRepository.instance.updateBookingStatus(
-                widget.bookingId,
-                BookingStatus.confirmed,
+              await BuddyRepository.instance.updateMeetupStatus(
+                widget.MeetupId,
+                MeetupStatus.confirmed,
               );
               widget.onConfirmed();
             },
@@ -1416,11 +1416,11 @@ class _ConfirmAvailabilityButtonState extends State<_ConfirmAvailabilityButton> 
 }
 
 class _DeclineSlotButton extends StatefulWidget {
-  final String bookingId;
+  final String MeetupId;
   final VoidCallback onDeclined;
 
   const _DeclineSlotButton({
-    required this.bookingId,
+    required this.MeetupId,
     required this.onDeclined,
   });
 
@@ -1438,9 +1438,9 @@ class _DeclineSlotButtonState extends State<_DeclineSlotButton> {
           ? null
           : () async {
               setState(() => _isLoading = true);
-              await BuddyRepository.instance.updateBookingStatus(
-                widget.bookingId,
-                BookingStatus.cancelled,
+              await BuddyRepository.instance.updateMeetupStatus(
+                widget.MeetupId,
+                MeetupStatus.cancelled,
                 cancelledByUserId: BuddyRepository.instance.currentUser?.id,
               );
               widget.onDeclined();

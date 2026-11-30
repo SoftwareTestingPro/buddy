@@ -3,7 +3,7 @@ import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/buddy_card.dart';
-import '../booking/booking_modal.dart';
+import '../meetup/schedule_meetup_modal.dart';
 import '../explore/buddy_detail_screen.dart';
 
 class WishlistScreen extends StatelessWidget {
@@ -102,7 +102,7 @@ class WishlistScreen extends StatelessWidget {
                     context: context,
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
-                    builder: (context) => BookingModal(buddy: buddy),
+                    builder: (context) => ScheduleMeetupModal(buddy: buddy),
                   );
                 },
               );

@@ -1,6 +1,6 @@
 class Review {
   final String id;
-  final String bookingId;
+  final String meetupId;
   final String reviewerId;
   final String reviewerName;
   final String reviewerAvatarUrl;
@@ -11,7 +11,7 @@ class Review {
 
   Review({
     required this.id,
-    required this.bookingId,
+    required this.meetupId,
     required this.reviewerId,
     required this.reviewerName,
     this.reviewerAvatarUrl = '',
@@ -23,7 +23,7 @@ class Review {
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'booking_id': bookingId,
+        'meetup_id': meetupId,
         'reviewer_id': reviewerId,
         'reviewer_name': reviewerName,
         'reviewer_avatar_url': reviewerAvatarUrl,
@@ -44,7 +44,7 @@ class Review {
 
     return Review(
       id: json['id']?.toString() ?? '',
-      bookingId: json['booking_id']?.toString() ?? '',
+      meetupId: json['meetup_id']?.toString() ?? '',
       reviewerId: json['reviewer_id']?.toString() ?? '',
       reviewerName: json['reviewer_name']?.toString() ?? 'Verified Member',
       reviewerAvatarUrl: json['reviewer_avatar_url']?.toString() ?? '',

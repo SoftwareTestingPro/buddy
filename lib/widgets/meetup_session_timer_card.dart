@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import '../../models/booking.dart';
+import '../../models/meetup.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
 import 'review_submission_dialog.dart';
 
 class MeetupSessionTimerCard extends StatefulWidget {
-  final Booking booking;
+  final Meetup meetup;
 
-  const MeetupSessionTimerCard({super.key, required this.booking});
+  const MeetupSessionTimerCard({super.key, required this.meetup});
 
   @override
   State<MeetupSessionTimerCard> createState() => _MeetupSessionTimerCardState();
@@ -32,8 +32,8 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
   }
 
   void _calculateRemaining() {
-    final start = widget.booking.startedAt ?? widget.booking.dateTime;
-    final totalDuration = Duration(hours: widget.booking.durationHours);
+    final start = widget.meetup.startedAt ?? widget.meetup.dateTime;
+    final totalDuration = Duration(hours: widget.meetup.durationHours);
     final elapsed = DateTime.now().difference(start);
     final diff = totalDuration - elapsed;
 
@@ -76,7 +76,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Ask ${widget.booking.clientName} for their 4-digit End PIN to verify the meetup has ended satisfactorily.',
+                    'Ask ${widget.meetup.clientName} for their 4-digit End PIN to verify the meetup has ended satisfactorily.',
                     style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.4),
                   ),
                   const SizedBox(height: 18),
@@ -133,7 +133,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                           });
 
                           final success = await BuddyRepository.instance.verifyAndEndMeetup(
-                            widget.booking.id,
+                            widget.meetup.id,
                             entered,
                           );
 
@@ -147,7 +147,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                                 ),
                               );
                               // Prompt Buddy to submit star rating & review
-                              ReviewSubmissionDialog.show(context, widget.booking);
+                              ReviewSubmissionDialog.show(context, widget.meetup);
                             } else {
                               setState(() {
                                 isSubmitting = false;
@@ -212,7 +212,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
     );
 
     if (confirmed == true && context.mounted) {
-      await BuddyRepository.instance.disputeSession(widget.booking.id);
+      await BuddyRepository.instance.disputeSession(widget.meetup.id);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -253,7 +253,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
     );
 
     if (confirmed == true && context.mounted) {
-      final success = await BuddyRepository.instance.autoCompleteSession(widget.booking.id);
+      final success = await BuddyRepository.instance.autoCompleteSession(widget.meetup.id);
       if (context.mounted) {
         if (success) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -263,7 +263,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
             ),
           );
           // Prompt Buddy to submit star rating & review
-          ReviewSubmissionDialog.show(context, widget.booking);
+          ReviewSubmissionDialog.show(context, widget.meetup);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -280,8 +280,8 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
   Widget build(BuildContext context) {
     final isExpired = _remaining == Duration.zero;
     final currentUserId = BuddyRepository.instance.currentUser?.id;
-    final isClient = currentUserId != null && currentUserId == widget.booking.clientId;
-    final isBuddy = currentUserId != null && currentUserId == widget.booking.buddyId;
+    final isClient = currentUserId != null && currentUserId == widget.meetup.clientId;
+    final isBuddy = currentUserId != null && currentUserId == widget.meetup.buddyId;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -386,7 +386,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                       border: Border.all(color: const Color(0xFF818CF8), width: 1.5),
                     ),
                     child: Text(
-                      widget.booking.endPin.isNotEmpty ? widget.booking.endPin : '••••',
+                      widget.meetup.endPin.isNotEmpty ? widget.meetup.endPin : '••••',
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontWeight: FontWeight.w900,
@@ -404,7 +404,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Booked: ${widget.booking.durationHours} hrs',
+                  'Booked: ${widget.meetup.durationHours} hrs',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                 ),
                 TextButton.icon(
@@ -474,7 +474,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Booked: ${widget.booking.durationHours} hrs',
+                  'Booked: ${widget.meetup.durationHours} hrs',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
                 ),
                 Text(

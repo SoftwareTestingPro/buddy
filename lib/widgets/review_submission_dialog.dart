@@ -1,35 +1,35 @@
 import 'package:flutter/material.dart';
-import '../models/booking.dart';
+import '../models/meetup.dart';
 import '../services/buddy_repository.dart';
 import '../theme/app_theme.dart';
 
 /// Modal Dialog that prompts both User1 (Client) and User2 (Buddy)
 /// to provide a 5-star rating and written review once a meetup ends.
 class ReviewSubmissionDialog extends StatefulWidget {
-  final Booking booking;
+  final Meetup meetup;
   final bool isClient; // True if current user is the client, false if buddy
 
   const ReviewSubmissionDialog({
     super.key,
-    required this.booking,
+    required this.meetup,
     required this.isClient,
   });
 
-  static Future<void> show(BuildContext context, Booking booking) async {
+  static Future<void> show(BuildContext context, Meetup meetup) async {
     final currentUserId = BuddyRepository.instance.currentUser?.id;
     if (currentUserId == null) return;
 
-    final isClient = currentUserId == booking.clientId;
-    final isBuddy = currentUserId == booking.buddyId;
+    final isClient = currentUserId == meetup.clientId;
+    final isBuddy = currentUserId == meetup.buddyId;
 
     if (!isClient && !isBuddy) return;
-    if (BuddyRepository.instance.hasReviewedBooking(booking.id)) return;
+    if (BuddyRepository.instance.hasReviewedMeetup(meetup.id)) return;
 
     await showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => ReviewSubmissionDialog(
-        booking: booking,
+        meetup: meetup,
         isClient: isClient,
       ),
     );
@@ -68,11 +68,11 @@ class _ReviewSubmissionDialogState extends State<ReviewSubmissionDialog> {
       _errorMessage = null;
     });
 
-    final targetUserId = widget.isClient ? widget.booking.buddyId : widget.booking.clientId;
-    final targetName = widget.isClient ? widget.booking.buddyName : widget.booking.clientName;
+    final targetUserId = widget.isClient ? widget.meetup.buddyId : widget.meetup.clientId;
+    final targetName = widget.isClient ? widget.meetup.buddyName : widget.meetup.clientName;
 
     final success = await BuddyRepository.instance.submitReview(
-      bookingId: widget.booking.id,
+      meetupId: widget.meetup.id,
       targetUserId: targetUserId,
       rating: _selectedRating,
       comment: comment,
@@ -96,7 +96,7 @@ class _ReviewSubmissionDialogState extends State<ReviewSubmissionDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final targetName = widget.isClient ? widget.booking.buddyName : widget.booking.clientName;
+    final targetName = widget.isClient ? widget.meetup.buddyName : widget.meetup.clientName;
     final targetRole = widget.isClient ? 'Buddy' : 'Client';
 
     return AlertDialog(

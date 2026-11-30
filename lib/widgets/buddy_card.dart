@@ -346,7 +346,7 @@ class BuddyCard extends StatelessWidget {
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),
-                            child: const Text('Book Now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                            child: const Text('Schedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                           ),
                         ),
                       ],

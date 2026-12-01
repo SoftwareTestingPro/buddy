@@ -468,7 +468,6 @@ class MyMeetupsScreen extends StatelessWidget {
         ),
       ),
     );
-    reasonController.dispose();
 
     if (cancellationReason != null && cancellationReason.isNotEmpty && context.mounted) {
       await BuddyRepository.instance.updateMeetupStatus(
@@ -532,7 +531,8 @@ class MyMeetupsScreen extends StatelessWidget {
           );
         }
 
-        final meetups = repo.meetups;
+        final meetups = List<Meetup>.from(repo.meetups)
+          ..sort((a, b) => b.dateTime.compareTo(a.dateTime));
 
         if (meetups.isEmpty) {
           return RefreshIndicator(
@@ -564,15 +564,109 @@ class MyMeetupsScreen extends StatelessWidget {
           );
         }
 
+        final now = DateTime.now();
+        final todayStart = DateTime(now.year, now.month, now.day);
+        final tomorrowStart = todayStart.add(const Duration(days: 1));
+        final yesterdayStart = todayStart.subtract(const Duration(days: 1));
+        // Week starts on Monday (weekday == 1)
+        final thisWeekStart = todayStart.subtract(Duration(days: now.weekday - 1));
+        final nextWeekStart = thisWeekStart.add(const Duration(days: 7));
+        final nextWeekEnd = nextWeekStart.add(const Duration(days: 7));
+        final lastWeekStart = thisWeekStart.subtract(const Duration(days: 7));
+
+        String getBucket(DateTime dt) {
+          final istDt = dt.isUtc ? dt.add(const Duration(hours: 5, minutes: 30)) : dt.toLocal();
+          final d = DateTime(istDt.year, istDt.month, istDt.day);
+          if (d == todayStart) return 'Today';
+          if (d == tomorrowStart) return 'Tomorrow';
+          if (d == yesterdayStart) return 'Yesterday';
+          if (d.isAfter(tomorrowStart) && d.isBefore(nextWeekStart)) return 'This Week';
+          if (!d.isBefore(nextWeekStart) && d.isBefore(nextWeekEnd)) return 'Next Week';
+          if (d.year > now.year) return 'Next Year';
+          if (d.isAfter(todayStart)) return 'Next Month';
+          if (!d.isBefore(lastWeekStart) && d.isBefore(thisWeekStart)) return 'Last Week';
+          if (d.year < now.year) return 'Last Year';
+          return 'Last Month';
+        }
+
+        const bucketOrder = [
+          'Today',
+          'Tomorrow',
+          'This Week',
+          'Next Week',
+          'Next Month',
+          'Next Year',
+          'Yesterday',
+          'Last Week',
+          'Last Month',
+          'Last Year',
+        ];
+
+        final Map<String, List<Meetup>> grouped = {};
+        for (final m in meetups) {
+          final bucket = getBucket(m.dateTime);
+          grouped.putIfAbsent(bucket, () => []).add(m);
+        }
+
+        final activeBuckets = bucketOrder.where((b) => grouped.containsKey(b)).toList();
+
         return RefreshIndicator(
           onRefresh: () => repo.loadRemoteMeetups(),
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
-            itemCount: meetups.length,
-          itemBuilder: (context, index) {
-            final b = meetups[index];
-            return Container(
+            itemCount: activeBuckets.length,
+            itemBuilder: (context, bucketIdx) {
+              final bucketName = activeBuckets[bucketIdx];
+              final bucketMeetups = grouped[bucketName]!;
+              final isExpandedByDefault = bucketName == 'Today' || bucketName == 'Tomorrow';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.cardBorderSubtle, width: 1.2),
+                ),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    key: PageStorageKey<String>('meetup_bucket_$bucketName'),
+                    initiallyExpanded: isExpandedByDefault,
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    title: Row(
+                      children: [
+                        Text(
+                          bucketName,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: isExpandedByDefault
+                                ? AppTheme.primary.withValues(alpha: 0.12)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${bucketMeetups.length}',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: isExpandedByDefault ? AppTheme.primary : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    children: bucketMeetups.map((b) {
+                      return Container(
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -840,17 +934,34 @@ class MyMeetupsScreen extends StatelessWidget {
                                         style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
                                       ),
                                     ],
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      () {
-                                        if (b.penaltyAmount <= 0) {
-                                          return 'Complete amount (₹${b.totalAmount.toInt()}) has been refunded.';
-                                        }
-                                        final refunded = (b.totalAmount - b.penaltyAmount).clamp(0.0, double.infinity);
-                                        return '₹${refunded.toInt()} refunded (₹${b.penaltyAmount.toInt()} cancellation fee).';
-                                      }(),
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D), fontWeight: FontWeight.w600),
-                                    ),
+                                    const SizedBox(height: 4),
+                                    if (b.penaltyAmount <= 0)
+                                      Text(
+                                        'Complete amount (₹${b.totalAmount.toInt()}) has been refunded.',
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D), fontWeight: FontWeight.w600),
+                                      )
+                                    else ...[
+                                      Text(
+                                        'Paid Initially: ₹${b.totalAmount.toInt()}',
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D)),
+                                      ),
+                                      Text(
+                                        'Deduction / Penalty: - ₹${b.penaltyAmount.toInt()}',
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
+                                      ),
+                                      Text(
+                                        'Refunded Amount: ₹${(b.totalAmount - b.penaltyAmount).clamp(0.0, double.infinity).toInt()}',
+                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w800),
+                                      ),
+                                    ],
+                                    if (!isCurrentUserCanceller &&
+                                        b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2) ...[
+                                      const SizedBox(height: 4),
+                                      const Text(
+                                        'Convenience Compensation: + ₹50 (last-minute cancellation)',
+                                        style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w800),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -1395,9 +1506,13 @@ class MyMeetupsScreen extends StatelessWidget {
                 ],
               ),
             );
-          },
-        ),
-      );
+                    }).toList(),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
     },
   );
 
@@ -1547,7 +1662,6 @@ class _DeclineSlotButtonState extends State<_DeclineSlotButton> {
                   ),
                 ),
               );
-              reasonController.dispose();
               if (reason == null || reason.isEmpty || !mounted) return;
 
               setState(() => _isLoading = true);

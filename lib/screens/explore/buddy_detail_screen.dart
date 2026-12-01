@@ -145,123 +145,130 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Builder(
-                              builder: (context) {
-                                final (label, icon, bgColor) = switch (buddy.activePlanId?.toLowerCase()) {
-                                  'star_member' => ('STAR BUDDY', Icons.auto_awesome_rounded, const Color(0xFFD97706)),
-                                  'premium' => ('PREMIUM BUDDY', Icons.favorite_rounded, const Color(0xFFE11D48)),
-                                  'standard' => ('STANDARD BUDDY', Icons.star_rounded, const Color(0xFF6366F1)),
-                                  _ => ('BASIC BUDDY', Icons.navigation_rounded, const Color(0xFF0284C7)),
-                                };
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                  decoration: BoxDecoration(
-                                    color: bgColor,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(icon, color: Colors.white, size: 13),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        label,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.4,
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Builder(
+                                builder: (context) {
+                                  final (label, icon, bgColor) = switch (buddy.activePlanId?.toLowerCase()) {
+                                    'star_member' => ('STAR BUDDY', Icons.auto_awesome_rounded, const Color(0xFFD97706)),
+                                    'premium' => ('PREMIUM BUDDY', Icons.favorite_rounded, const Color(0xFFE11D48)),
+                                    'standard' => ('STANDARD BUDDY', Icons.star_rounded, const Color(0xFF6366F1)),
+                                    _ => ('BASIC BUDDY', Icons.navigation_rounded, const Color(0xFF0284C7)),
+                                  };
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: bgColor,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(icon, color: Colors.white, size: 12),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          label,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.3,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                            if (buddy.gender.isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      buddy.gender.toLowerCase() == 'female'
-                                          ? Icons.female_rounded
-                                          : (buddy.gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
-                                      size: 13,
-                                      color: Colors.white,
+                                      ],
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      buddy.gender,
-                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                                    ),
-                                  ],
-                                ),
+                                  );
+                                },
                               ),
-                            if (buddy.dateOfBirth != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(Icons.cake_rounded, size: 12, color: Colors.white),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '${buddy.ageInYearsAndMonths?['years'] ?? ''} yrs',
-                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            Builder(
-                              builder: (context) {
-                                final repo = BuddyRepository.instance;
-                                final liveRating = repo.getRatingForUser(buddy.id);
-                                final liveReviews = repo.getReviewCountForUser(buddy.id);
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                              if (buddy.gender.isNotEmpty) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.5),
+                                    color: Colors.white.withValues(alpha: 0.22),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        Icons.star_rounded,
-                                        color: liveReviews > 0 ? const Color(0xFFFBBF24) : Colors.grey.shade400,
-                                        size: 13.5,
+                                        buddy.gender.toLowerCase() == 'female'
+                                            ? Icons.female_rounded
+                                            : (buddy.gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
+                                        size: 12,
+                                        color: Colors.white,
                                       ),
-                                      const SizedBox(width: 4),
+                                      const SizedBox(width: 3),
                                       Text(
-                                        liveReviews > 0
-                                            ? '${liveRating.toStringAsFixed(1)} ($liveReviews ${liveReviews == 1 ? "review" : "reviews"})'
-                                            : 'New (No reviews)',
-                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                        buddy.gender,
+                                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
                                       ),
                                     ],
                                   ),
-                                );
-                              },
-                            ),
-                          ],
+                                ),
+                              ],
+                              if (buddy.dateOfBirth != null) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.cake_rounded, size: 11.5, color: Colors.white),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        '${buddy.ageInYearsAndMonths?['years'] ?? ''} yrs',
+                                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(width: 5),
+                              Builder(
+                                builder: (context) {
+                                  final repo = BuddyRepository.instance;
+                                  final liveRating = repo.getRatingForUser(buddy.id);
+                                  final liveReviews = repo.getReviewCountForUser(buddy.id);
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.5),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.star_rounded,
+                                          color: liveReviews > 0 ? const Color(0xFFFBBF24) : Colors.grey.shade400,
+                                          size: 12.5,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          liveReviews > 0
+                                              ? '${liveRating.toStringAsFixed(1)} ($liveReviews ${liveReviews == 1 ? "review" : "reviews"})'
+                                              : 'New (No reviews)',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),

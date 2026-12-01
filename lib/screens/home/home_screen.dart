@@ -485,14 +485,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                           ),
                                           const SizedBox(width: 6),
                                           Expanded(
-                                            child: Text(
-                                              label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
-                                                color: isSel ? AppTheme.secondary : AppTheme.textPrimary,
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                label,
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
+                                                  color: isSel ? AppTheme.secondary : AppTheme.textPrimary,
+                                                ),
                                               ),
                                             ),
                                           ),

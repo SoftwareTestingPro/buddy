@@ -306,7 +306,6 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                 controller: _rateController,
                                 keyboardType: TextInputType.number,
                                 decoration: const InputDecoration(
-                                  labelText: 'Hourly Rate (₹)',
                                   prefixText: '₹ ',
                                   hintText: 'e.g. 499',
                                   helperText: 'Clients will pay this rate per hour of meetup.',
@@ -328,7 +327,6 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                 controller: _upiController,
                                 keyboardType: TextInputType.emailAddress,
                                 decoration: const InputDecoration(
-                                  labelText: 'UPI ID / VPA',
                                   prefixIcon: Icon(Icons.account_balance_wallet_outlined, size: 20),
                                   hintText: 'e.g. yourname@okhdfcbank or 9876543210@upi',
                                   helperText: 'Your earnings are automatically disbursed here after every completed meetup.',
@@ -423,9 +421,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
+                              Row(
                                 children: [
                                   {'day': 1, 'label': 'Mon'},
                                   {'day': 2, 'label': 'Tue'},
@@ -434,23 +430,50 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                   {'day': 5, 'label': 'Fri'},
                                   {'day': 6, 'label': 'Sat'},
                                   {'day': 7, 'label': 'Sun'},
-                                ].map((d) {
+                                ].asMap().entries.map((entry) {
+                                  final idx = entry.key;
+                                  final d = entry.value;
                                   final dayNum = d['day'] as int;
                                   final isSelected = _selectedDays.contains(dayNum);
-                                  return FilterChip(
-                                    label: Text(d['label'] as String),
-                                    selected: isSelected,
-                                    onSelected: (sel) {
-                                      setState(() {
-                                        if (sel) {
-                                          _selectedDays.add(dayNum);
-                                        } else if (_selectedDays.length > 1) {
-                                          _selectedDays.remove(dayNum);
-                                        }
-                                      });
-                                    },
-                                    selectedColor: AppTheme.primary.withValues(alpha: 0.18),
-                                    checkmarkColor: AppTheme.primary,
+                                  return Expanded(
+                                    child: Padding(
+                                      padding: EdgeInsets.only(right: idx < 6 ? 5 : 0),
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            if (!isSelected) {
+                                              _selectedDays.add(dayNum);
+                                            } else if (_selectedDays.length > 1) {
+                                              _selectedDays.remove(dayNum);
+                                            }
+                                          });
+                                        },
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 9),
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: isSelected ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                                              width: 1.2,
+                                            ),
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              d['label'] as String,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: isSelected ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   );
                                 }).toList(),
                               ),
@@ -465,27 +488,68 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                                 style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
                               ),
                               const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: AppData.categories.map((cat) {
+                              GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: AppData.categories.length,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  childAspectRatio: 3.6,
+                                ),
+                                itemBuilder: (context, idx) {
+                                  final cat = AppData.categories[idx];
                                   final isSelected = _selectedCategories.contains(cat.name);
-                                  return FilterChip(
-                                    label: Text(cat.name),
-                                    selected: isSelected,
-                                    onSelected: (sel) {
+                                  return InkWell(
+                                    onTap: () {
                                       setState(() {
-                                        if (sel) {
-                                          _selectedCategories.add(cat.name);
-                                        } else {
+                                        if (isSelected) {
                                           _selectedCategories.remove(cat.name);
+                                        } else {
+                                          _selectedCategories.add(cat.name);
                                         }
                                       });
                                     },
-                                    selectedColor: AppTheme.primary.withValues(alpha: 0.18),
-                                    checkmarkColor: AppTheme.primary,
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        color: isSelected ? AppTheme.primary.withValues(alpha: 0.14) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: isSelected ? AppTheme.primary : AppTheme.cardBorder,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                                            size: 15,
+                                            color: isSelected ? AppTheme.primary : AppTheme.textMuted,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                cat.name,
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                                  color: isSelected ? AppTheme.primary : AppTheme.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   );
-                                }).toList(),
+                                },
                               ),
                             ],
                           ],

@@ -135,84 +135,6 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            if (buddy.isVerified)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.primary,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.verified_rounded, color: Colors.white, size: 13),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'VERIFIED BUDDY',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.6),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: Colors.white30, width: 1),
-                                ),
-                                child: const Text(
-                                  'NEW BUDDY',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(width: 8),
-                            Builder(
-                              builder: (context) {
-                                final repo = BuddyRepository.instance;
-                                final liveRating = repo.getRatingForUser(buddy.id);
-                                final liveReviews = repo.getReviewCountForUser(buddy.id);
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.5),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        Icons.star_rounded,
-                                        color: liveReviews > 0 ? const Color(0xFFFBBF24) : Colors.grey.shade400,
-                                        size: 14,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        liveReviews > 0
-                                            ? '${liveRating.toStringAsFixed(1)} ($liveReviews ${liveReviews == 1 ? "review" : "reviews"})'
-                                            : 'New Companion (No reviews yet)',
-                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
                         Text(
                           buddy.fullName,
                           style: const TextStyle(
@@ -222,62 +144,125 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                             letterSpacing: -0.8,
                           ),
                         ),
-                        if (buddy.gender.isNotEmpty || buddy.dateOfBirth != null) ...[
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              if (buddy.gender.isNotEmpty) ...[
-                                Container(
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Builder(
+                              builder: (context) {
+                                final (label, icon, bgColor) = switch (buddy.activePlanId?.toLowerCase()) {
+                                  'star_member' => ('STAR BUDDY', Icons.auto_awesome_rounded, const Color(0xFFD97706)),
+                                  'premium' => ('PREMIUM BUDDY', Icons.favorite_rounded, const Color(0xFFE11D48)),
+                                  'standard' => ('STANDARD BUDDY', Icons.star_rounded, const Color(0xFF6366F1)),
+                                  _ => ('BASIC BUDDY', Icons.navigation_rounded, const Color(0xFF0284C7)),
+                                };
+                                return Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
+                                    color: bgColor,
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(icon, color: Colors.white, size: 13),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        label,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            if (buddy.gender.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      buddy.gender.toLowerCase() == 'female'
+                                          ? Icons.female_rounded
+                                          : (buddy.gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      buddy.gender,
+                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (buddy.dateOfBirth != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.cake_rounded, size: 12, color: Colors.white),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${buddy.ageInYearsAndMonths?['years'] ?? ''} yrs',
+                                      style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Builder(
+                              builder: (context) {
+                                final repo = BuddyRepository.instance;
+                                final liveRating = repo.getRatingForUser(buddy.id);
+                                final liveReviews = repo.getReviewCountForUser(buddy.id);
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.5),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
-                                        buddy.gender.toLowerCase() == 'female'
-                                            ? Icons.female_rounded
-                                            : (buddy.gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
-                                        size: 13,
-                                        color: Colors.white,
+                                        Icons.star_rounded,
+                                        color: liveReviews > 0 ? const Color(0xFFFBBF24) : Colors.grey.shade400,
+                                        size: 13.5,
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        buddy.gender,
+                                        liveReviews > 0
+                                            ? '${liveRating.toStringAsFixed(1)} ($liveReviews ${liveReviews == 1 ? "review" : "reviews"})'
+                                            : 'New (No reviews)',
                                         style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
                                       ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              if (buddy.dateOfBirth != null) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.cake_rounded, size: 12, color: Colors.white),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${buddy.ageInYearsAndMonths?['years'] ?? ''} yrs',
-                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -321,7 +306,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                               child: Builder(
                                 builder: (context) {
                                   final count = BuddyRepository.instance.getCompletedSessionsCount(buddy.id);
-                                  return _buildStatItem('SESSIONS', '$count', AppTheme.secondary);
+                                  return _buildStatItem('MEETUPS', '$count', AppTheme.secondary);
                                 },
                               ),
                             ),
@@ -424,7 +409,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                             ),
                             const SizedBox(height: 12),
                             const Text(
-                              '• All sessions take place in verified public locations only (cafes, malls, parks).\n• In-app SOS button and live emergency tracking during meetups.\n• Identity-verified with government ID check before accepting requests.\n• 100% refund escrow protection if companion fails to attend.',
+                              '• All meetups take place in verified public locations only (cafes, malls, parks).\n• In-app SOS button and live emergency tracking during meetups.\n• Identity-verified with government ID check before accepting requests.\n• 100% refund escrow protection if companion fails to attend.',
                               style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13, height: 1.55),
                             ),
                           ],
@@ -614,7 +599,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                     ),
                     SizedBox(height: 4),
                     Text(
-                      'Completed meetup sessions between buddies and clients will display mutual feedback here.',
+                      'Completed meetups between buddies and clients will display mutual feedback here.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                     ),
@@ -752,11 +737,14 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
               const Icon(Icons.access_time_filled_rounded, size: 18, color: Color(0xFF15803D)),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF166534)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Available: $startH12:00 $startSuffix – $endH12:00 $endSuffix',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: Color(0xFF166534)),
+                    maxLines: 1,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -787,9 +775,14 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF166534)),
               ),
               Expanded(
-                child: Text(
-                  days.isNotEmpty ? days.map((d) => dayLabels[d] ?? '').join(', ') : 'All Days',
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D), height: 1.3),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    days.isNotEmpty ? days.map((d) => dayLabels[d] ?? '').join(', ') : 'All Days',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF15803D), height: 1.3),
+                    maxLines: 1,
+                  ),
                 ),
               ),
             ],

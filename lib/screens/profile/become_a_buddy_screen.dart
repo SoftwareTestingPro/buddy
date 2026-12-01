@@ -1096,9 +1096,25 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      b.cancelledByUserId == b.buddyId
-                          ? 'Cancelled by You${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}'
-                          : 'Cancelled by ${b.clientName}${b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : ''}',
+                      () {
+                        final who = b.cancelledByUserId == b.buddyId
+                            ? 'Cancelled by You'
+                            : 'Cancelled by ${b.clientName}';
+                        String timeStr = '';
+                        if (b.cancelledAt != null) {
+                          final istDt = b.cancelledAt!.isUtc
+                              ? b.cancelledAt!.add(const Duration(hours: 5, minutes: 30))
+                              : b.cancelledAt!.toLocal();
+                          final hour12 = istDt.hour == 0 ? 12 : (istDt.hour > 12 ? istDt.hour - 12 : istDt.hour);
+                          final period = istDt.hour >= 12 ? 'PM' : 'AM';
+                          final minStr = istDt.minute.toString().padLeft(2, '0');
+                          final dayStr = istDt.day.toString().padLeft(2, '0');
+                          final monStr = istDt.month.toString().padLeft(2, '0');
+                          timeStr = ' at $dayStr/$monStr/${istDt.year}, $hour12:$minStr $period IST';
+                        }
+                        final reasonStr = b.cancellationReason.isNotEmpty ? ': ${b.cancellationReason}' : '';
+                        return '$who$timeStr$reasonStr';
+                      }(),
                       style: const TextStyle(fontSize: 11, color: Color(0xFF991B1B), fontWeight: FontWeight.w600),
                     ),
                   ),

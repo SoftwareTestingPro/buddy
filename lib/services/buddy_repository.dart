@@ -867,6 +867,7 @@ class BuddyRepository extends ChangeNotifier {
         startedAt: startedAt ?? old.startedAt,
         endPin: endPin ?? old.endPin,
         completedAt: completedAt ?? old.completedAt,
+        cancelledAt: newStatus == MeetupStatus.cancelled ? (old.cancelledAt ?? DateTime.now()) : old.cancelledAt,
         paymentStatus: newPaymentStatus,
         cancelledByUserId: cancellerId,
         cancellationReason: cancellationReason ?? old.cancellationReason,
@@ -881,6 +882,7 @@ class BuddyRepository extends ChangeNotifier {
         newStatus.name,
         startedAt: startedAt ?? old.startedAt,
         completedAt: completedAt ?? old.completedAt,
+        cancelledAt: updated.cancelledAt,
         endPin: endPin ?? old.endPin,
         paymentStatus: newPaymentStatus,
         cancelledByUserId: cancellerId,
@@ -1310,6 +1312,7 @@ class BuddyRepository extends ChangeNotifier {
     String? state,
     String city = 'All India',
     String? category,
+    Set<String>? categories,
     double? maxPrice,
     String? gender,
     int? minAge,
@@ -1325,6 +1328,9 @@ class BuddyRepository extends ChangeNotifier {
       }
       if (city != 'All India' && city.isNotEmpty && b.city != city) return false;
       if (category != null && category.isNotEmpty && !b.categories.contains(category)) {
+        return false;
+      }
+      if (categories != null && categories.isNotEmpty && !b.categories.any((c) => categories.contains(c))) {
         return false;
       }
       if (gender != null && gender.isNotEmpty && gender != 'All Genders') {

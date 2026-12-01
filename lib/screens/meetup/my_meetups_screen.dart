@@ -806,14 +806,28 @@ class MyMeetupsScreen extends StatelessWidget {
                                   children: [
                                     Row(
                                       children: [
-                                        Text(
-                                          isCurrentUserCanceller
-                                              ? 'Cancelled by You'
-                                              : 'Cancelled by $otherPartyName',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 13,
-                                            color: Color(0xFF991B1B),
+                                        Expanded(
+                                          child: Text(
+                                            () {
+                                              final who = isCurrentUserCanceller
+                                                  ? 'Cancelled by You'
+                                                  : 'Cancelled by $otherPartyName';
+                                              if (b.cancelledAt == null) return who;
+                                              final istDt = b.cancelledAt!.isUtc
+                                                  ? b.cancelledAt!.add(const Duration(hours: 5, minutes: 30))
+                                                  : b.cancelledAt!.toLocal();
+                                              final hour12 = istDt.hour == 0 ? 12 : (istDt.hour > 12 ? istDt.hour - 12 : istDt.hour);
+                                              final period = istDt.hour >= 12 ? 'PM' : 'AM';
+                                              final minStr = istDt.minute.toString().padLeft(2, '0');
+                                              final dayStr = istDt.day.toString().padLeft(2, '0');
+                                              final monStr = istDt.month.toString().padLeft(2, '0');
+                                              return '$who at $dayStr/$monStr/${istDt.year}, $hour12:$minStr $period IST';
+                                            }(),
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13,
+                                              color: Color(0xFF991B1B),
+                                            ),
                                           ),
                                         ),
                                       ],
@@ -878,7 +892,7 @@ class MyMeetupsScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 const Text(
-                                  'Share this code in person when you meet your buddy to begin the session clock.',
+                                  'Share this code in person when you meet your buddy to begin the meetup clock.',
                                   style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D)),
                                 ),
                               ],
@@ -1069,6 +1083,10 @@ class MyMeetupsScreen extends StatelessWidget {
                       final isBuddyOfMeetup = repo.currentUser != null && repo.currentUser!.id == b.buddyId;
                       final isCompleted = b.status == MeetupStatus.completed;
 
+                      if (b.status == MeetupStatus.cancelled && isBuddyOfMeetup) {
+                        return const SizedBox.shrink();
+                      }
+
                       // Accounting calculations:
                       final grossAmount = b.totalAmount; // Base meetup amount
                       final platformFee = (grossAmount * 0.10).roundToDouble(); // 10% platform fee
@@ -1143,7 +1161,7 @@ class MyMeetupsScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Base Session (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):',
+                                  'Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):',
                                   style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                                 ),
                                 Text(
@@ -1360,7 +1378,7 @@ class MyMeetupsScreen extends StatelessWidget {
                           OutlinedButton(
                             onPressed: () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Contact support / SOS for help with this session.')),
+                                const SnackBar(content: Text('Contact support / SOS for help with this meetup.')),
                               );
                             },
                             style: OutlinedButton.styleFrom(

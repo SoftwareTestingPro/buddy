@@ -490,7 +490,7 @@ class ProfileTabScreen extends StatelessWidget {
                           subtitle: 'Invite friends and earn ₹150 hangout credits',
                           onTap: () {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Referral program: Share Buddy app with friends to earn free session passes!')),
+                              const SnackBar(content: Text('Referral program: Share Buddy app with friends to earn free meetup passes!')),
                             );
                           },
                         ),

@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentTab = 0;
   String? _selectedState;
   String _selectedCity = 'All India';
-  String? _selectedCategory;
+  Set<String> _selectedCategories = {};
   String? _selectedGender; // 'Male', 'Female', or null for all
   RangeValues? _selectedAgeRange; // Min & Max age filter (e.g. 18 to 45)
   double? _maxPrice;
@@ -200,6 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     children: [
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
                                           Expanded(
                                             child: Text(
@@ -211,7 +212,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                             ),
                                           ),
-                                          if (!n.isRead)
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            () {
+                                              final istDt = n.createdAt.isUtc
+                                                  ? n.createdAt.add(const Duration(hours: 5, minutes: 30))
+                                                  : n.createdAt.toLocal();
+                                              final dd = istDt.day.toString().padLeft(2, '0');
+                                              final mm = istDt.month.toString().padLeft(2, '0');
+                                              final yy = (istDt.year % 100).toString().padLeft(2, '0');
+                                              final hh = istDt.hour.toString().padLeft(2, '0');
+                                              final min = istDt.minute.toString().padLeft(2, '0');
+                                              return '$dd/$mm/$yy $hh:$min IST';
+                                            }(),
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w500,
+                                              color: AppTheme.textMuted,
+                                            ),
+                                          ),
+                                          if (!n.isRead) ...[
+                                            const SizedBox(width: 6),
                                             Container(
                                               width: 8,
                                               height: 8,
@@ -220,6 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 shape: BoxShape.circle,
                                               ),
                                             ),
+                                          ],
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -259,7 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool get _hasActiveFilters =>
       (_selectedState != null && _selectedState != 'All States') ||
       (_selectedCity != 'All India' && _selectedCity.isNotEmpty) ||
-      _selectedCategory != null ||
+      _selectedCategories.isNotEmpty ||
       _selectedGender != null ||
       _selectedAgeRange != null ||
       _maxPrice != null;
@@ -272,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) {
         String? tempState = _selectedState ?? 'All States';
         String tempCity = _selectedCity;
-        String? tempCategory = _selectedCategory;
+        Set<String> tempCategories = Set<String>.from(_selectedCategories);
         String? tempGender = _selectedGender;
         RangeValues? tempAgeRange = _selectedAgeRange;
         double? tempMaxPrice = _maxPrice;
@@ -322,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           setModalState(() {
                             tempState = 'All States';
                             tempCity = 'All India';
-                            tempCategory = null;
+                            tempCategories.clear();
                             tempMaxPrice = null;
                           });
                         },
@@ -391,69 +413,137 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 18),
 
-                          // 3. Category Filter
-                          const Text(
-                            'Activity Category',
-                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          // 3. Category Filter (Multiselect, 2-column aligned grid)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              const Text(
+                                'Activity Category',
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                              ),
+                              if (tempCategories.isNotEmpty)
+                                GestureDetector(
+                                  onTap: () => setModalState(() => tempCategories.clear()),
+                                  child: const Text(
+                                    'Clear',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilterChip(
-                                label: const Text('All Activities'),
-                                selected: tempCategory == null,
-                                onSelected: (_) => setModalState(() => tempCategory = null),
-                                selectedColor: AppTheme.secondary.withValues(alpha: 0.18),
-                                checkmarkColor: AppTheme.secondary,
-                              ),
-                              ...AppData.categories.map((cat) {
-                                final isSel = tempCategory == cat.name;
-                                return FilterChip(
-                                  label: Text(cat.name),
-                                  selected: isSel,
-                                  onSelected: (sel) => setModalState(() => tempCategory = sel ? cat.name : null),
-                                  selectedColor: AppTheme.secondary.withValues(alpha: 0.18),
-                                  checkmarkColor: AppTheme.secondary,
-                                );
-                              }),
-                            ],
+                          Builder(
+                            builder: (context) {
+                              final allItems = ['All Activities', ...AppData.categories.map((c) => c.name)];
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: allItems.length,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 8,
+                                  crossAxisSpacing: 8,
+                                  childAspectRatio: 3.6,
+                                ),
+                                itemBuilder: (context, idx) {
+                                  final label = allItems[idx];
+                                  final isAll = idx == 0;
+                                  final isSel = isAll ? tempCategories.isEmpty : tempCategories.contains(label);
+                                  return InkWell(
+                                    onTap: () {
+                                      setModalState(() {
+                                        if (isAll) {
+                                          tempCategories.clear();
+                                        } else if (tempCategories.contains(label)) {
+                                          tempCategories.remove(label);
+                                        } else {
+                                          tempCategories.add(label);
+                                        }
+                                      });
+                                    },
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        color: isSel ? AppTheme.secondary.withValues(alpha: 0.16) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: isSel ? AppTheme.secondary : AppTheme.cardBorder,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            isSel ? Icons.check_circle_rounded : Icons.circle_outlined,
+                                            size: 15,
+                                            color: isSel ? AppTheme.secondary : AppTheme.textMuted,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              label,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
+                                                color: isSel ? AppTheme.secondary : AppTheme.textPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
                           ),
                           const SizedBox(height: 20),
 
-                          // 4. Gender Filter
+                          // 4. Gender Filter (Single row: Everyone, Females, Males)
                           const Text(
                             'Gender Preference',
                             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
+                          Row(
                             children: [
-                              FilterChip(
-                                label: const Text('All Genders'),
-                                selected: tempGender == null,
-                                onSelected: (_) => setModalState(() => tempGender = null),
-                                selectedColor: AppTheme.primary.withValues(alpha: 0.18),
-                                checkmarkColor: AppTheme.primary,
+                              Expanded(
+                                child: FilterChip(
+                                  label: const Center(child: Text('Everyone', style: TextStyle(fontSize: 12))),
+                                  selected: tempGender == null,
+                                  showCheckmark: false,
+                                  onSelected: (_) => setModalState(() => tempGender = null),
+                                  selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                ),
                               ),
-                              FilterChip(
-                                avatar: const Icon(Icons.female_rounded, size: 16, color: Color(0xFFDB2777)),
-                                label: const Text('Female Buddies'),
-                                selected: tempGender == 'Female',
-                                onSelected: (sel) => setModalState(() => tempGender = sel ? 'Female' : null),
-                                selectedColor: const Color(0xFFFCE7F3),
-                                checkmarkColor: const Color(0xFFDB2777),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilterChip(
+                                  avatar: const Icon(Icons.female_rounded, size: 15, color: Color(0xFFDB2777)),
+                                  label: const Text('Females', style: TextStyle(fontSize: 12)),
+                                  selected: tempGender == 'Female',
+                                  showCheckmark: false,
+                                  onSelected: (sel) => setModalState(() => tempGender = sel ? 'Female' : null),
+                                  selectedColor: const Color(0xFFFCE7F3),
+                                ),
                               ),
-                              FilterChip(
-                                avatar: const Icon(Icons.male_rounded, size: 16, color: Color(0xFF2563EB)),
-                                label: const Text('Male Buddies'),
-                                selected: tempGender == 'Male',
-                                onSelected: (sel) => setModalState(() => tempGender = sel ? 'Male' : null),
-                                selectedColor: const Color(0xFFDBEAFE),
-                                checkmarkColor: const Color(0xFF2563EB),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FilterChip(
+                                  avatar: const Icon(Icons.male_rounded, size: 15, color: Color(0xFF2563EB)),
+                                  label: const Text('Males', style: TextStyle(fontSize: 12)),
+                                  selected: tempGender == 'Male',
+                                  showCheckmark: false,
+                                  onSelected: (sel) => setModalState(() => tempGender = sel ? 'Male' : null),
+                                  selectedColor: const Color(0xFFDBEAFE),
+                                ),
                               ),
                             ],
                           ),
@@ -545,7 +635,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               } else {
                                 _selectedCity = tempCity;
                               }
-                              _selectedCategory = tempCategory;
+                              _selectedCategories = tempCategories;
                               _selectedGender = tempGender;
                               _selectedAgeRange = tempAgeRange;
                               _maxPrice = tempMaxPrice;
@@ -889,7 +979,7 @@ class _HomeScreenState extends State<HomeScreen> {
           query: _searchController.text.trim(),
           state: _selectedState,
           city: _selectedCity,
-          category: _selectedCategory,
+          categories: _selectedCategories,
           gender: _selectedGender,
           minAge: _selectedAgeRange?.start.round(),
           maxAge: _selectedAgeRange?.end.round(),
@@ -1071,10 +1161,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
                             labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.primary),
                           ),
-                        if (_selectedCategory != null)
+                        if (_selectedCategories.isNotEmpty)
                           Chip(
-                            label: Text('Activity: $_selectedCategory'),
-                            onDeleted: () => setState(() => _selectedCategory = null),
+                            label: Text('Activities: ${_selectedCategories.join(', ')}'),
+                            onDeleted: () => setState(() => _selectedCategories.clear()),
                             deleteIconColor: AppTheme.secondary,
                             backgroundColor: AppTheme.secondary.withValues(alpha: 0.1),
                             labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.secondary),
@@ -1122,7 +1212,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             setState(() {
                               _selectedState = 'All States';
                               _selectedCity = 'All India';
-                              _selectedCategory = null;
+                              _selectedCategories.clear();
                               _selectedGender = null;
                               _selectedAgeRange = null;
                               _maxPrice = null;
@@ -1204,11 +1294,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       separatorBuilder: (context, index) => const SizedBox(width: 8),
                       itemBuilder: (context, index) {
                         if (index == 0) {
-                          final isSelected = _selectedCategory == null;
+                          final isSelected = _selectedCategories.isEmpty;
                           return FilterChip(
                             label: const Text('All Activities'),
                             selected: isSelected,
-                            onSelected: (_) => setState(() => _selectedCategory = null),
+                            onSelected: (_) => setState(() => _selectedCategories.clear()),
                             backgroundColor: Colors.white,
                             selectedColor: AppTheme.secondary.withValues(alpha: 0.15),
                             shape: RoundedRectangleBorder(
@@ -1226,12 +1316,18 @@ class _HomeScreenState extends State<HomeScreen> {
                           );
                         }
                         final cat = AppData.categories[index - 1];
-                        final isSelected = _selectedCategory == cat.name;
+                        final isSelected = _selectedCategories.contains(cat.name);
                         return FilterChip(
                           label: Text(cat.name),
                           selected: isSelected,
                           onSelected: (selected) {
-                            setState(() => _selectedCategory = selected ? cat.name : null);
+                            setState(() {
+                              if (selected) {
+                                _selectedCategories.add(cat.name);
+                              } else {
+                                _selectedCategories.remove(cat.name);
+                              }
+                            });
                           },
                           backgroundColor: Colors.white,
                           selectedColor: AppTheme.secondary.withValues(alpha: 0.15),
@@ -1344,7 +1440,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 16),
                           const Text(
-                            'No verified buddies found in this search',
+                            'No matching buddies found',
                             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16.5),
                           ),
                           const SizedBox(height: 6),
@@ -1359,7 +1455,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               setState(() {
                                 _selectedState = 'All States';
                                 _selectedCity = 'All India';
-                                _selectedCategory = null;
+                                _selectedCategories.clear();
                                 _maxPrice = null;
                                 _searchController.clear();
                               });

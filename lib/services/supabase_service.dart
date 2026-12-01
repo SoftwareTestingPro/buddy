@@ -286,6 +286,7 @@ class SupabaseService {
     String status, {
     DateTime? startedAt,
     DateTime? completedAt,
+    DateTime? cancelledAt,
     String? endPin,
     String? paymentStatus,
     String? cancelledByUserId,
@@ -302,6 +303,9 @@ class SupabaseService {
       }
       if (completedAt != null) {
         payloadMap['completed_at'] = completedAt.toUtc().toIso8601String();
+      }
+      if (cancelledAt != null) {
+        payloadMap['cancelled_at'] = cancelledAt.toUtc().toIso8601String();
       }
       if (endPin != null) {
         payloadMap['end_pin'] = endPin;

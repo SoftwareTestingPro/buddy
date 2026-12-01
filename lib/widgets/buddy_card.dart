@@ -248,23 +248,25 @@ class BuddyCard extends StatelessWidget {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            bio,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 13,
-                              height: 1.45,
-                            ),
-                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                if (bio.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    bio,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 13,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
                 // Modern Pill Badges
                 Wrap(
                   spacing: 8,
@@ -312,7 +314,7 @@ class BuddyCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'SESSION RATE',
+                          'MEETUP RATE',
                           style: TextStyle(
                             fontSize: 10.5,
                             letterSpacing: 0.8,
@@ -350,7 +352,9 @@ class BuddyCard extends StatelessWidget {
                       children: [
                         // Rating & Reviews moved here
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: reviews > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(14),
@@ -390,6 +394,7 @@ class BuddyCard extends StatelessWidget {
                         ),
                         const SizedBox(width: 10),
                         Container(
+                          height: 38,
                           decoration: BoxDecoration(
                             gradient: AppTheme.primaryGradient,
                             borderRadius: BorderRadius.circular(14),
@@ -406,8 +411,8 @@ class BuddyCard extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                              minimumSize: Size.zero,
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              minimumSize: const Size(0, 38),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                             ),

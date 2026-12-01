@@ -8,10 +8,20 @@ import '../explore/buddy_detail_screen.dart';
 import '../../widgets/meetup_session_timer_card.dart';
 import '../../widgets/review_submission_dialog.dart';
 
-class MyMeetupsScreen extends StatelessWidget {
+class MyMeetupsScreen extends StatefulWidget {
   final bool showAppBar;
 
   const MyMeetupsScreen({super.key, this.showAppBar = false});
+
+  @override
+  State<MyMeetupsScreen> createState() => _MyMeetupsScreenState();
+}
+
+class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
+  String? _expandedBucket;
+  bool _initializedDefaultBucket = false;
+
+  bool get showAppBar => widget.showAppBar;
 
   static String _formatMeetupDateTime(DateTime dt, int durationHours) {
     // Explicitly convert UTC or server timestamps to Indian Standard Time (IST, UTC+5:30)
@@ -610,6 +620,24 @@ class MyMeetupsScreen extends StatelessWidget {
 
         final activeBuckets = bucketOrder.where((b) => grouped.containsKey(b)).toList();
 
+        if (!_initializedDefaultBucket && activeBuckets.isNotEmpty) {
+          _initializedDefaultBucket = true;
+          const preferredOrder = [
+            'Today',
+            'Tomorrow',
+            'This Week',
+            'Next Week',
+            'Next Month',
+            'Next Year',
+          ];
+          for (final b in preferredOrder) {
+            if (activeBuckets.contains(b)) {
+              _expandedBucket = b;
+              break;
+            }
+          }
+        }
+
         return RefreshIndicator(
           onRefresh: () => repo.loadRemoteMeetups(),
           child: ListView.builder(
@@ -619,7 +647,7 @@ class MyMeetupsScreen extends StatelessWidget {
             itemBuilder: (context, bucketIdx) {
               final bucketName = activeBuckets[bucketIdx];
               final bucketMeetups = grouped[bucketName]!;
-              final isExpandedByDefault = bucketName == 'Today' || bucketName == 'Tomorrow';
+              final isExpanded = _expandedBucket == bucketName;
 
               return Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -631,8 +659,13 @@ class MyMeetupsScreen extends StatelessWidget {
                 child: Theme(
                   data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                   child: ExpansionTile(
-                    key: PageStorageKey<String>('meetup_bucket_$bucketName'),
-                    initiallyExpanded: isExpandedByDefault,
+                    key: ValueKey('meetup_bucket_${bucketName}_$isExpanded'),
+                    initiallyExpanded: isExpanded,
+                    onExpansionChanged: (expanded) {
+                      setState(() {
+                        _expandedBucket = expanded ? bucketName : null;
+                      });
+                    },
                     tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                     title: Row(
@@ -649,7 +682,7 @@ class MyMeetupsScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: isExpandedByDefault
+                            color: isExpanded
                                 ? AppTheme.primary.withValues(alpha: 0.12)
                                 : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(10),
@@ -659,7 +692,7 @@ class MyMeetupsScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: isExpandedByDefault ? AppTheme.primary : const Color(0xFF64748B),
+                              color: isExpanded ? AppTheme.primary : const Color(0xFF64748B),
                             ),
                           ),
                         ),

@@ -210,6 +210,15 @@ class BuddyRepository extends ChangeNotifier {
             }
           }
 
+          DateTime? parsedCancelledAt;
+          if (row['cancelled_at'] != null) {
+            try {
+              parsedCancelledAt = DateTime.parse(row['cancelled_at'].toString()).toLocal();
+            } catch (_) {
+              parsedCancelledAt = null;
+            }
+          }
+
           final rawStartPin = row['start_pin']?.toString() ?? '';
 
           return Meetup(
@@ -234,6 +243,12 @@ class BuddyRepository extends ChangeNotifier {
             startedAt: parsedStartedAt,
             endPin: row['end_pin']?.toString() ?? '',
             completedAt: parsedCompletedAt,
+            cancelledAt: parsedCancelledAt,
+            paymentStatus: row['payment_status']?.toString() ?? 'heldInEscrow',
+            cancelledByUserId: row['cancelled_by_user_id']?.toString() ?? '',
+            cancellationReason: row['cancellation_reason']?.toString() ?? '',
+            penaltyAmount: (row['penalty_amount'] as num?)?.toDouble() ?? 0.0,
+            penaltyRecovered: (row['penalty_recovered'] as num?)?.toDouble() ?? 0.0,
           );
         }).toList();
 

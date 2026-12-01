@@ -360,15 +360,21 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
-                        if (_avatarUrl.isNotEmpty && widget.initialProfile.email.isNotEmpty)
-                          Text(
-                            'Used across your buddy profile (${widget.initialProfile.email})',
-                            style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                          ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 20),
+                  if (widget.initialProfile.email.isNotEmpty) ...[
+                    TextFormField(
+                      initialValue: widget.initialProfile.email,
+                      enabled: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     controller: _nameController,
                     decoration: const InputDecoration(
@@ -458,49 +464,56 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Row(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                'Date of Birth (As per Aadhaar) *',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: AppTheme.textSecondary,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                        const Text(
+                                          'Date of Birth (As per Aadhaar) *',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: AppTheme.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            Text(
+                                              _selectedDob != null
+                                                  ? '${_selectedDob!.day.toString().padLeft(2, '0')}/${_selectedDob!.month.toString().padLeft(2, '0')}/${_selectedDob!.year}'
+                                                  : 'Tap to select date',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                                color: _selectedDob != null ? AppTheme.textPrimary : AppTheme.textMuted,
                                               ),
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                _selectedDob != null
-                                                    ? '${_selectedDob!.day.toString().padLeft(2, '0')}/${_selectedDob!.month.toString().padLeft(2, '0')}/${_selectedDob!.year}'
-                                                    : 'Tap to select date',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: _selectedDob != null ? AppTheme.textPrimary : AppTheme.textMuted,
+                                            ),
+                                            if (ageText.isNotEmpty) ...[
+                                              const SizedBox(width: 10),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0xFFEFF6FF),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                ),
+                                                child: Text(
+                                                  ageText,
+                                                  style: const TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Color(0xFF2563EB),
+                                                  ),
                                                 ),
                                               ),
                                             ],
-                                          ),
+                                          ],
                                         ),
-                                        if (ageText.isNotEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.only(right: 8),
-                                            child: Text(
-                                              ageText,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w700,
-                                                color: Color(0xFF2563EB),
-                                              ),
-                                            ),
-                                          ),
                                       ],
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   const Icon(Icons.calendar_today_rounded, size: 18, color: AppTheme.primary),
                                 ],
                               ),

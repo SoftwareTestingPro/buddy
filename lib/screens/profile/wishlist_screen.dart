@@ -79,6 +79,8 @@ class WishlistScreen extends StatelessWidget {
               final buddy = wishlisted[index];
               return BuddyCard(
                 name: buddy.fullName,
+                gender: buddy.gender,
+                age: buddy.ageInYearsAndMonths?['years'],
                 city: buddy.city,
                 state: buddy.state,
                 bio: buddy.bio,
@@ -87,6 +89,7 @@ class WishlistScreen extends StatelessWidget {
                 reviews: buddy.totalReviews,
                 hourlyRate: buddy.hourlyRate,
                 isVerified: buddy.isVerified,
+                activePlanId: buddy.activePlanId,
                 categories: buddy.categories,
                 isWishlisted: true,
                 onToggleWishlist: () => repo.toggleWishlist(buddy.id),

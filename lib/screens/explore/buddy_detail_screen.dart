@@ -325,20 +325,6 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                                 },
                               ),
                             ),
-                            if (buddy.dateOfBirth != null || buddy.gender.isNotEmpty) ...[
-                              Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
-                              Expanded(
-                                flex: 2,
-                                child: _buildStatItem(
-                                  'AGE / GENDER',
-                                  [
-                                    if (buddy.dateOfBirth != null) '${buddy.ageInYearsAndMonths?['years']}y',
-                                    if (buddy.gender.isNotEmpty) buddy.gender,
-                                  ].join(' • '),
-                                  const Color(0xFF6366F1),
-                                ),
-                              ),
-                            ],
                             Container(height: 36, width: 1, color: AppTheme.cardBorderSubtle),
                             Expanded(
                               flex: 3,
@@ -370,33 +356,6 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                           height: 1.6,
                         ),
                       ),
-                      if (buddy.gender.isNotEmpty || buddy.dateOfBirth != null) ...[
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            if (buddy.gender.isNotEmpty)
-                              _buildInfoChip(
-                                icon: buddy.gender.toLowerCase() == 'female'
-                                    ? Icons.female_rounded
-                                    : (buddy.gender.toLowerCase() == 'male'
-                                        ? Icons.male_rounded
-                                        : Icons.person_rounded),
-                                label: buddy.gender,
-                                color: const Color(0xFF6366F1),
-                                bgColor: const Color(0xFFEEF2FF),
-                              ),
-                            if (buddy.dateOfBirth != null)
-                              _buildInfoChip(
-                                icon: Icons.cake_rounded,
-                                label: '${buddy.ageInYearsAndMonths?['years'] ?? '—'} years old',
-                                color: const Color(0xFFDB2777),
-                                bgColor: const Color(0xFFFDF2F8),
-                              ),
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 28),
 
                       // Availability Schedule Card
@@ -563,28 +522,6 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoChip({required IconData icon, required String label, required Color color, required Color bgColor}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.25), width: 1),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color),
-          ),
-        ],
       ),
     );
   }

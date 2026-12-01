@@ -4,6 +4,8 @@ import 'app_avatar.dart';
 
 class BuddyCard extends StatelessWidget {
   final String name;
+  final String gender;
+  final int? age;
   final String city;
   final String state;
   final String bio;
@@ -12,6 +14,7 @@ class BuddyCard extends StatelessWidget {
   final int reviews;
   final double hourlyRate;
   final bool isVerified;
+  final String? activePlanId;
   final List<String> categories;
   final bool isWishlisted;
   final VoidCallback onTap;
@@ -21,6 +24,8 @@ class BuddyCard extends StatelessWidget {
   const BuddyCard({
     super.key,
     required this.name,
+    this.gender = '',
+    this.age,
     required this.city,
     this.state = '',
     required this.bio,
@@ -29,12 +34,28 @@ class BuddyCard extends StatelessWidget {
     required this.reviews,
     required this.hourlyRate,
     required this.isVerified,
+    this.activePlanId,
     required this.categories,
     this.isWishlisted = false,
     required this.onTap,
     required this.onRequestMeetup,
     this.onToggleWishlist,
   });
+
+  static (IconData, Color)? _planBadgeData(String? planId) {
+    switch (planId?.toLowerCase()) {
+      case 'star_member':
+        return (Icons.auto_awesome_rounded, const Color(0xFFD97706));
+      case 'premium':
+        return (Icons.favorite_rounded, const Color(0xFFE11D48));
+      case 'standard':
+        return (Icons.star_rounded, const Color(0xFF6366F1));
+      case 'basic':
+        return (Icons.navigation_rounded, const Color(0xFF0284C7));
+      default:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,28 +116,33 @@ class BuddyCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(23),
                           ),
                         ),
-                        if (isVerified)
+                        if (_planBadgeData(activePlanId) != null)
                           Positioned(
                             bottom: -3,
                             right: -3,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black12,
-                                    blurRadius: 4,
-                                    offset: Offset(0, 2),
+                            child: Builder(
+                              builder: (context) {
+                                final badge = _planBadgeData(activePlanId)!;
+                                return Container(
+                                  padding: const EdgeInsets.all(4.5),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black12,
+                                        blurRadius: 4,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.verified_rounded,
-                                size: 18,
-                                color: Color(0xFF0284C7),
-                              ),
+                                  child: Icon(
+                                    badge.$1,
+                                    size: 17,
+                                    color: badge.$2,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                       ],
@@ -155,6 +181,45 @@ class BuddyCard extends StatelessWidget {
                                 ),
                             ],
                           ),
+                          if (gender.isNotEmpty || age != null) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                if (gender.isNotEmpty) ...[
+                                  Icon(
+                                    gender.toLowerCase() == 'female'
+                                        ? Icons.female_rounded
+                                        : (gender.toLowerCase() == 'male' ? Icons.male_rounded : Icons.person_rounded),
+                                    size: 13.5,
+                                    color: const Color(0xFF6366F1),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    gender,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                                  if (age != null)
+                                    const Text(
+                                      '  •  ',
+                                      style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontWeight: FontWeight.w700),
+                                    ),
+                                ],
+                                if (age != null)
+                                  Text(
+                                    '$age yrs',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF475569),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 5),
                           Row(
                             children: [

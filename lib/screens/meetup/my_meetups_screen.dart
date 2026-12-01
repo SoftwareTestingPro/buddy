@@ -375,71 +375,107 @@ class MyMeetupsScreen extends StatelessWidget {
       }
     }
 
-    final confirmed = await showDialog<bool>(
+    final reasonController = TextEditingController();
+    String? reasonError;
+
+    final cancellationReason = await showDialog<String?>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 24),
-            const SizedBox(width: 8),
-            const Text('Cancel Meetup?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 24),
+              const SizedBox(width: 8),
+              const Text('Cancel Meetup?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Meetup on ${meetup.dateTime.day}/${meetup.dateTime.month}/${meetup.dateTime.year} with ${isBuddy ? meetup.clientName : meetup.buddyName}:',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.red.shade200),
+                  ),
+                  child: Text(
+                    currentChargesSummary,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.red.shade900),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Cancellation Reason *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF1E293B))),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: reasonController,
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) {
+                    if (reasonError != null) {
+                      setDialogState(() => reasonError = null);
+                    }
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Please enter why you are cancelling...',
+                    hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                    errorText: reasonError,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Cancellation Rules & Policy:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF475569))),
+                const SizedBox(height: 4),
+                Text(
+                  policyRules,
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(null),
+              child: const Text('Keep meetup', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                final text = reasonController.text.trim();
+                if (text.isEmpty) {
+                  setDialogState(() => reasonError = 'Cancellation reason is required');
+                  return;
+                }
+                Navigator.of(ctx).pop(text);
+              },
+              child: const Text('Confirm Cancellation', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Meetup on ${meetup.dateTime.day}/${meetup.dateTime.month}/${meetup.dateTime.year} with ${isBuddy ? meetup.clientName : meetup.buddyName}:',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF1E293B)),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Text(
-                currentChargesSummary,
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.red.shade900),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Cancellation Rules & Policy:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF475569))),
-            const SizedBox(height: 4),
-            Text(
-              policyRules,
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), height: 1.4),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep meetup', style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Confirm Cancellation', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
+    reasonController.dispose();
 
-    if (confirmed == true && context.mounted) {
+    if (cancellationReason != null && cancellationReason.isNotEmpty && context.mounted) {
       await BuddyRepository.instance.updateMeetupStatus(
         meetup.id,
         MeetupStatus.cancelled,
         cancelledByUserId: currentUid,
+        cancellationReason: cancellationReason,
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -783,23 +819,24 @@ class MyMeetupsScreen extends StatelessWidget {
                                       ],
                                     ),
                                     const SizedBox(height: 2),
-                                    Text(
-                                      isCurrentUserCanceller
-                                          ? 'You cancelled this meetup request.'
-                                          : '$otherPartyName cancelled this meetup request.',
-                                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C)),
-                                    ),
                                     if (b.cancellationReason.trim().isNotEmpty) ...[
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 2),
                                       Text(
-                                        'Reason: "${b.cancellationReason.trim()}"',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF7F1D1D),
-                                          fontStyle: FontStyle.italic,
-                                        ),
+                                        'Reason: ${b.cancellationReason.trim()}',
+                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
                                       ),
                                     ],
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      () {
+                                        if (b.penaltyAmount <= 0) {
+                                          return 'Complete amount (₹${b.totalAmount.toInt()}) has been refunded.';
+                                        }
+                                        final refunded = (b.totalAmount - b.penaltyAmount).clamp(0.0, double.infinity);
+                                        return '₹${refunded.toInt()} refunded (₹${b.penaltyAmount.toInt()} cancellation fee).';
+                                      }(),
+                                      style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D), fontWeight: FontWeight.w600),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1090,7 +1127,7 @@ class MyMeetupsScreen extends StatelessWidget {
                                     isCompleted
                                         ? 'Settled'
                                       : (b.status == MeetupStatus.cancelled
-                                          ? (b.penaltyAmount > 0 ? 'Cancelled (Penalty ₹${b.penaltyAmount.toInt()})' : 'Refunded')
+                                          ? (b.penaltyAmount > 0 ? 'Cancelled (Penalty ₹${b.penaltyAmount.toInt()})' : '100% Refunded')
                                           : 'Held in Escrow'),
                                     style: TextStyle(
                                       fontSize: 10,
@@ -1434,11 +1471,73 @@ class _DeclineSlotButtonState extends State<_DeclineSlotButton> {
       onPressed: _isLoading
           ? null
           : () async {
+              final reasonController = TextEditingController();
+              String? reasonError;
+              final reason = await showDialog<String?>(
+                context: context,
+                builder: (ctx) => StatefulBuilder(
+                  builder: (ctx, setDialogState) => AlertDialog(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    title: const Text('Decline Meetup Request?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Cancellation Reason *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF1E293B))),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: reasonController,
+                          maxLines: 2,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) {
+                            if (reasonError != null) {
+                              setDialogState(() => reasonError = null);
+                            }
+                          },
+                          decoration: InputDecoration(
+                            hintText: 'Please enter why you are declining...',
+                            hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                            errorText: reasonError,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(null),
+                        child: const Text('Keep Request', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade700,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: () {
+                          final text = reasonController.text.trim();
+                          if (text.isEmpty) {
+                            setDialogState(() => reasonError = 'Cancellation reason is required');
+                            return;
+                          }
+                          Navigator.of(ctx).pop(text);
+                        },
+                        child: const Text('Confirm Decline', style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              reasonController.dispose();
+              if (reason == null || reason.isEmpty || !mounted) return;
+
               setState(() => _isLoading = true);
               await BuddyRepository.instance.updateMeetupStatus(
                 widget.MeetupId,
                 MeetupStatus.cancelled,
                 cancelledByUserId: BuddyRepository.instance.currentUser?.id,
+                cancellationReason: reason,
               );
               widget.onDeclined();
             },

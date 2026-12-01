@@ -896,6 +896,42 @@ class _HomeScreenState extends State<HomeScreen> {
           maxPrice: _maxPrice,
         );
 
+        int planRank(String? planId) {
+          switch (planId?.toLowerCase()) {
+            case 'star_member':
+              return 4;
+            case 'premium':
+              return 3;
+            case 'standard':
+              return 2;
+            case 'basic':
+              return 1;
+            default:
+              return 0;
+          }
+        }
+
+        double weightedScore(UserProfile b) {
+          final rating = repo.getRatingForUser(b.id);
+          final reviews = repo.getReviewCountForUser(b.id);
+          final sessions = repo.getCompletedSessionsCount(b.id);
+          if (reviews == 0 && sessions == 0) return 0.0;
+          final n = reviews + (sessions * 0.5);
+          const priorMean = 3.5;
+          const m = 10.0;
+          return (n / (n + m)) * rating + (m / (n + m)) * priorMean;
+        }
+
+        filteredBuddies.sort((a, b) {
+          final planCmp = planRank(b.activePlanId).compareTo(planRank(a.activePlanId));
+          if (planCmp != 0) return planCmp;
+          final scoreCmp = weightedScore(b).compareTo(weightedScore(a));
+          if (scoreCmp != 0) return scoreCmp;
+          final sessionsCmp = repo.getCompletedSessionsCount(b.id).compareTo(repo.getCompletedSessionsCount(a.id));
+          if (sessionsCmp != 0) return sessionsCmp;
+          return repo.getReviewCountForUser(b.id).compareTo(repo.getReviewCountForUser(a.id));
+        });
+
         return RefreshIndicator(
           onRefresh: () => repo.loadRemoteBuddies(),
           child: SingleChildScrollView(
@@ -908,161 +944,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Spectacular Modern Hero Card with Glass Aesthetics
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.heroGradient,
-                      borderRadius: BorderRadius.circular(32),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1E1B4B).withValues(alpha: 0.35),
-                          blurRadius: 30,
-                          offset: const Offset(0, 14),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      children: [
-                        // Decorative ambient glow circles
-                        Positioned(
-                          right: -30,
-                          top: -30,
-                          child: Container(
-                            width: 180,
-                            height: 180,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTheme.primary.withValues(alpha: 0.25),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          left: 40,
-                          bottom: -40,
-                          child: Container(
-                            width: 140,
-                            height: 140,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppTheme.secondary.withValues(alpha: 0.25),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 30),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(30),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.shield_rounded, color: Color(0xFF38BDF8), size: 14),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'VERIFIED SOCIAL ESCROW COMPANIONSHIP',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.8,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              const Text(
-                                'Real Connections.\nSafe Companionship.',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 30,
-                                  height: 1.15,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -1.0,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              const Text(
-                                'Hire trusted local companions for cafe hangs, city walks, movies, and fitness spotting across India. No awkward dates, only genuine company.',
-                                style: TextStyle(
-                                  color: Color(0xFFCBD5E1),
-                                  fontSize: 14,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: 24),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        gradient: AppTheme.primaryGradient,
-                                        borderRadius: BorderRadius.circular(16),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: AppTheme.primary.withValues(alpha: 0.4),
-                                            blurRadius: 14,
-                                            offset: const Offset(0, 6),
-                                          ),
-                                        ],
-                                      ),
-                                      child: ElevatedButton(
-                                        onPressed: () {
-                                          // Focus search bar
-                                        },
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.transparent,
-                                          shadowColor: Colors.transparent,
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                        ),
-                                        child: const FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            'Find a Buddy',
-                                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () => setState(() => _currentTab = 1),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: Colors.white,
-                                        side: BorderSide(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                      ),
-                                      icon: const Icon(Icons.arrow_forward_rounded, size: 15),
-                                      label: const FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(
-                                          'Earn as a Buddy',
-                                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
                   // Search Bar and Advanced Filter Row
                   Row(
                     children: [
@@ -1493,6 +1374,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       final isWish = repo.isWishlisted(buddy.id);
                       return BuddyCard(
                         name: buddy.fullName,
+                        gender: buddy.gender,
+                        age: buddy.ageInYearsAndMonths?['years'],
                         city: buddy.city,
                         state: buddy.state,
                         bio: buddy.bio,
@@ -1501,6 +1384,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         reviews: repo.getReviewCountForUser(buddy.id),
                         hourlyRate: buddy.hourlyRate,
                         isVerified: buddy.isVerified,
+                        activePlanId: buddy.activePlanId,
                         categories: buddy.categories,
                         isWishlisted: isWish,
                         onToggleWishlist: () {

@@ -590,12 +590,12 @@ class MyMeetupsScreen extends StatelessWidget {
         }
 
         const bucketOrder = [
-          'Today',
-          'Tomorrow',
-          'This Week',
-          'Next Week',
-          'Next Month',
           'Next Year',
+          'Next Month',
+          'Next Week',
+          'This Week',
+          'Tomorrow',
+          'Today',
           'Yesterday',
           'Last Week',
           'Last Month',

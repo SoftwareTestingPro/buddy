@@ -1225,133 +1225,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ],
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on_rounded, size: 16, color: AppTheme.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Select City',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: AppData.popularCities.length,
-                      separatorBuilder: (context, index) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final city = AppData.popularCities[index];
-                        final isSelected = _selectedCity == city;
-                        return ChoiceChip(
-                          label: Text(city),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            if (selected) setState(() => _selectedCity = city);
-                          },
-                          backgroundColor: Colors.white,
-                          selectedColor: AppTheme.primary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: isSelected ? Colors.transparent : AppTheme.cardBorder,
-                              width: 1.2,
-                            ),
-                          ),
-                          labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : AppTheme.textPrimary,
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Activity Category Filter Carousel
-                  Row(
-                    children: [
-                      const Icon(Icons.category_rounded, size: 16, color: AppTheme.secondary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Browse Activities',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    height: 42,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: AppData.categories.length + 1,
-                      separatorBuilder: (context, index) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          final isSelected = _selectedCategories.isEmpty;
-                          return FilterChip(
-                            label: const Text('All Activities'),
-                            selected: isSelected,
-                            onSelected: (_) => setState(() => _selectedCategories.clear()),
-                            backgroundColor: Colors.white,
-                            selectedColor: AppTheme.secondary.withValues(alpha: 0.15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                color: isSelected ? AppTheme.secondary : AppTheme.cardBorder,
-                                width: 1.2,
-                              ),
-                            ),
-                            labelStyle: TextStyle(
-                              color: isSelected ? AppTheme.secondary : AppTheme.textPrimary,
-                              fontSize: 12.5,
-                              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                            ),
-                          );
-                        }
-                        final cat = AppData.categories[index - 1];
-                        final isSelected = _selectedCategories.contains(cat.name);
-                        return FilterChip(
-                          label: Text(cat.name),
-                          selected: isSelected,
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedCategories.add(cat.name);
-                              } else {
-                                _selectedCategories.remove(cat.name);
-                              }
-                            });
-                          },
-                          backgroundColor: Colors.white,
-                          selectedColor: AppTheme.secondary.withValues(alpha: 0.15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: isSelected ? AppTheme.secondary : AppTheme.cardBorder,
-                              width: 1.2,
-                            ),
-                          ),
-                          labelStyle: TextStyle(
-                            color: isSelected ? AppTheme.secondary : AppTheme.textPrimary,
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
                   // Results Header
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1359,7 +1232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         children: [
                           Text(
-                            'Featured Buddies',
+                            'Explore Buddies',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontSize: 19,
                               fontWeight: FontWeight.w800,

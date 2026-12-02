@@ -1250,7 +1250,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                       final isExpiredPending = b.status == MeetupStatus.pending &&
                           b.autoExpiryDeadline.isBefore(DateTime.now());
 
-                      if (isExpiredPending && isBuddyOfMeetup) {
+                      if ((b.status == MeetupStatus.expired || isExpiredPending) && isBuddyOfMeetup) {
                         return const SizedBox.shrink();
                       }
 
@@ -1389,7 +1389,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     Icon(
                                       isCompleted ? Icons.check_circle_rounded : Icons.receipt_long_rounded,
                                       size: 16,
-                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                      color: const Color(0xFF16A34A),
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
@@ -1509,10 +1509,10 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                   );
                                 },
                               ),
-                            ] else if (b.status == MeetupStatus.cancelled && !isBuddyOfMeetup) ...[
+                            ] else if ((b.status == MeetupStatus.cancelled || b.status == MeetupStatus.expired) && !isBuddyOfMeetup) ...[
                               Builder(
                                 builder: (context) {
-                                  final cancelledByBuddy = b.cancelledByUserId == b.buddyId;
+                                  final cancelledByBuddy = b.status == MeetupStatus.expired || b.cancelledByUserId == b.buddyId;
                                   final clientPenalty = cancelledByBuddy ? 0.0 : b.penaltyAmount;
                                   final isLastMinuteByBuddy = cancelledByBuddy &&
                                       b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2;
@@ -1686,7 +1686,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w900,
-                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                      color: const Color(0xFF16A34A),
                                     ),
                                   ),
                                 ],
@@ -1719,7 +1719,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w900,
-                                      color: isCompleted ? const Color(0xFF16A34A) : AppTheme.primary,
+                                      color: const Color(0xFF16A34A),
                                     ),
                                   ),
                                 ],
@@ -1771,9 +1771,41 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                             ),
                             const SizedBox(width: 8),
                           ],
+                          if (b.status == MeetupStatus.confirmed &&
+                              b.startedAt == null &&
+                              DateTime.now().isAfter(b.dateTime.add(Duration(hours: b.durationHours))))
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await BuddyRepository.instance.updateMeetupStatus(
+                                  b.id,
+                                  MeetupStatus.noShow,
+                                  cancelledByUserId: repo.currentUser?.id,
+                                  cancellationReason: 'Reported No-Show after scheduled meetup end time.',
+                                );
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Meetup marked as No-Show.'),
+                                      backgroundColor: Colors.orange,
+                                    ),
+                                  );
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.orange.shade800,
+                                side: BorderSide(color: Colors.orange.shade300),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.person_off_outlined, size: 15),
+                              label: const Text('Report No-Show', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            ),
                           if (b.status != MeetupStatus.cancelled &&
                               b.status != MeetupStatus.completed &&
                               b.status != MeetupStatus.disputed &&
+                              b.status != MeetupStatus.noShow &&
+                              b.status != MeetupStatus.expired &&
                               !(b.status == MeetupStatus.pending && b.autoExpiryDeadline.isBefore(DateTime.now())))
                             TextButton.icon(
                               onPressed: () => _confirmCancelMeetup(context, b),

@@ -1,4 +1,4 @@
-enum MeetupStatus { pending, confirmed, inProgress, completed, cancelled, disputed, expired }
+enum MeetupStatus { pending, confirmed, inProgress, completed, cancelled, disputed, expired, noShow }
 
 class Meetup {
   final String id;

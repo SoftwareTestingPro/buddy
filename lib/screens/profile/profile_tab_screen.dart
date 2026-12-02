@@ -150,10 +150,13 @@ class ProfileTabScreen extends StatelessWidget {
           backgroundColor: const Color(0xFFF8FAFC),
           body: SingleChildScrollView(
             controller: scrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+              vertical: 20,
+            ),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
+                constraints: const BoxConstraints(maxWidth: 820),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

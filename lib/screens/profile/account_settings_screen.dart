@@ -123,7 +123,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     children: [
                       // User Identity Summary Card
                       Container(
-                        padding: const EdgeInsets.all(20),
+                        padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),

@@ -25,7 +25,7 @@ class _EarningsCalculatorScreenState extends State<EarningsCalculatorScreen> {
       backgroundColor: AppTheme.bgLight,
       body: SingleChildScrollView(
         controller: widget.scrollController,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 820),

@@ -702,7 +702,10 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
           onRefresh: () => repo.loadRemoteMeetups(),
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+              vertical: 16,
+            ),
             itemCount: activeBuckets.length,
             itemBuilder: (context, bucketIdx) {
               final bucketName = activeBuckets[bucketIdx];

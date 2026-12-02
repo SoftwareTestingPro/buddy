@@ -29,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedGender; // 'Male', 'Female', or null for all
   RangeValues? _selectedAgeRange; // Min & Max age filter (e.g. 18 to 45)
   double? _maxPrice;
+  String _sortBy = 'recommended';
   final TextEditingController _searchController = TextEditingController();
 
   final ScrollController _exploreScrollController = ScrollController();
@@ -298,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
         String? tempGender = _selectedGender;
         RangeValues? tempAgeRange = _selectedAgeRange;
         double? tempMaxPrice = _maxPrice;
+    String tempSortBy = _sortBy;
 
         return StatefulBuilder(
           builder: (context, setModalState) {
@@ -509,6 +511,47 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 20),
 
+                          // Sort By
+                          const Text(
+                            'Sort By',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ChoiceChip(
+                                  label: const Center(child: Text('Recommended', style: TextStyle(fontSize: 11.5))),
+                                  selected: tempSortBy == 'recommended',
+                                  showCheckmark: false,
+                                  onSelected: (_) => setModalState(() => tempSortBy = 'recommended'),
+                                  selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: ChoiceChip(
+                                  label: const Center(child: Text('Price: Low', style: TextStyle(fontSize: 11.5))),
+                                  selected: tempSortBy == 'price_low',
+                                  showCheckmark: false,
+                                  onSelected: (_) => setModalState(() => tempSortBy = 'price_low'),
+                                  selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: ChoiceChip(
+                                  label: const Center(child: Text('Top Rated', style: TextStyle(fontSize: 11.5))),
+                                  selected: tempSortBy == 'highest_rated',
+                                  showCheckmark: false,
+                                  onSelected: (_) => setModalState(() => tempSortBy = 'highest_rated'),
+                                  selectedColor: AppTheme.primary.withValues(alpha: 0.18),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+
                           // 4. Gender Filter (Single row: Everyone, Females, Males)
                           const Text(
                             'Gender Preference',
@@ -642,6 +685,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               _selectedGender = tempGender;
                               _selectedAgeRange = tempAgeRange;
                               _maxPrice = tempMaxPrice;
+                              _sortBy = tempSortBy;
                             });
                             Navigator.of(context).pop();
                           },
@@ -1016,6 +1060,16 @@ class _HomeScreenState extends State<HomeScreen> {
         }
 
         filteredBuddies.sort((a, b) {
+          if (_sortBy == 'price_low') {
+            final priceCmp = a.hourlyRate.compareTo(b.hourlyRate);
+            if (priceCmp != 0) return priceCmp;
+            return weightedScore(b).compareTo(weightedScore(a));
+          }
+          if (_sortBy == 'highest_rated') {
+            final scoreCmp = weightedScore(b).compareTo(weightedScore(a));
+            if (scoreCmp != 0) return scoreCmp;
+            return planRank(b.activePlanId).compareTo(planRank(a.activePlanId));
+          }
           final planCmp = planRank(b.activePlanId).compareTo(planRank(a.activePlanId));
           if (planCmp != 0) return planCmp;
           final scoreCmp = weightedScore(b).compareTo(weightedScore(a));
@@ -1116,15 +1170,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 if (_hasActiveFilters)
                                   Positioned(
-                                    top: 10,
-                                    right: 10,
-                                    child: Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: Colors.amberAccent,
-                                        shape: BoxShape.circle,
-                                      ),
+                                    top: 6,
+                                    right: 6,
+                                    child: Builder(
+                                      builder: (context) {
+                                        int count = 0;
+                                        if (_selectedState != null && _selectedState != 'All States') count++;
+                                        if (_selectedCity != 'All India') count++;
+                                        if (_selectedCategories.isNotEmpty) count++;
+                                        if (_selectedGender != null) count++;
+                                        if (_selectedAgeRange != null) count++;
+                                        if (_maxPrice != null) count++;
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                          decoration: BoxDecoration(
+                                            color: Colors.amberAccent,
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            '$count',
+                                            style: const TextStyle(
+                                              color: Color(0xFF0F172A),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        );
+                                      },
                                     ),
                                   ),
                               ],

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../config/app_config.dart';
 import '../models/meetup.dart';
 import '../services/buddy_repository.dart';
+import '../services/notification_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 
@@ -117,6 +118,10 @@ class _MeetupChatSheetState extends State<MeetupChatSheet> {
 
   Future<void> _loadMessages() async {
     final msgs = await SupabaseService.instance.fetchMeetupMessages(widget.meetup.id);
+    final currentUserId = BuddyRepository.instance.currentUser?.id;
+    if (currentUserId != null) {
+      SupabaseService.instance.markMeetupMessagesAsRead(widget.meetup.id, currentUserId);
+    }
     if (!mounted) return;
     final hadCount = _messages.length;
     setState(() {
@@ -147,6 +152,20 @@ class _MeetupChatSheetState extends State<MeetupChatSheet> {
       senderId: user.id,
       senderName: user.fullName,
       message: text,
+    );
+
+    final recipientId = user.id == widget.meetup.clientId
+        ? widget.meetup.buddyId
+        : widget.meetup.clientId;
+    NotificationService.instance.send(
+      recipientId: recipientId,
+      senderId: user.id,
+      senderName: user.fullName,
+      meetupId: widget.meetup.id,
+      title: 'New Message from ${user.fullName}',
+      message: text,
+      type: 'meetup_chat',
+      currentUserId: user.id,
     );
 
     if (mounted) {

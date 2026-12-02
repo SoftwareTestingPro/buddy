@@ -403,18 +403,19 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                TextButton.icon(
+                ElevatedButton.icon(
                   onPressed: () => _handleClientDispute(context),
-                  style: TextButton.styleFrom(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFEF2F2),
                     foregroundColor: Colors.red.shade700,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    elevation: 0,
+                    side: BorderSide(color: Colors.red.shade200),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  icon: const Icon(Icons.warning_amber_rounded, size: 15),
-                  label: const Text(
-                    'Companion Left Early / Dispute',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  icon: const Icon(Icons.warning_amber_rounded, size: 17),
+                  label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                ),
                   ),
                 ),
               ],
@@ -465,18 +466,19 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => _handleClientDispute(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              child: ElevatedButton.icon(
+                  onPressed: () => _handleClientDispute(context),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFFEF2F2),
+                    foregroundColor: Colors.red.shade700,
+                    elevation: 0,
+                    side: BorderSide(color: Colors.red.shade200),
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: const Icon(Icons.warning_amber_rounded, size: 17),
+                  label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
-                icon: const Icon(Icons.warning_amber_rounded, size: 15),
-                label: const Text(
-                  'Companion Left Early / Dispute',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
             ),

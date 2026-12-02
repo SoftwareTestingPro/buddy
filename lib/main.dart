@@ -34,7 +34,7 @@ class BuddyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: appNavigatorKey,
-      title: 'Buddy - Hire a Buddy or Become One',
+      title: 'Buddy — Local Meetups & Companionship',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       builder: (context, child) => _OfflineGuard(child: child ?? const SizedBox.shrink()),

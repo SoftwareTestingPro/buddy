@@ -444,6 +444,42 @@ class SupabaseService {
     }
   }
 
+  Future<void> markMeetupMessagesAsRead(String meetupId, String currentUserId) async {
+    if (!isConfigured) return;
+    try {
+      final url = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/meetup_messages?meetup_id=eq.$meetupId&sender_id=neq.$currentUserId&is_read=eq.false',
+      );
+      await http.patch(url, headers: _headers, body: jsonEncode({'is_read': true}));
+    } catch (e) {
+      debugPrint('[SupabaseService] Error marking messages read: $e');
+    }
+  }
+
+  Future<Map<String, int>> fetchUnreadChatCounts(String currentUserId) async {
+    if (!isConfigured) return {};
+    try {
+      final url = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/meetup_messages?sender_id=neq.$currentUserId&is_read=eq.false&select=meetup_id',
+      );
+      final response = await http.get(url, headers: _headers);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final List<dynamic> data = jsonDecode(response.body);
+        final Map<String, int> counts = {};
+        for (final row in data) {
+          final mid = row['meetup_id']?.toString();
+          if (mid != null && mid.isNotEmpty) {
+            counts[mid] = (counts[mid] ?? 0) + 1;
+          }
+        }
+        return counts;
+      }
+    } catch (e) {
+      debugPrint('[SupabaseService] Error fetching unread chat counts: $e');
+    }
+    return {};
+  }
+
   /// Create and store a notification in Supabase for user1 or user2
   Future<bool> sendNotification(Map<String, dynamic> notificationData) async {
     if (!isConfigured) {

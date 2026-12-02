@@ -26,21 +26,32 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
   bool _initializedDefaultBucket = false;
   Timer? _syncTimer;
   bool _isSyncing = false;
+  Map<String, int> _unreadChatCounts = {};
 
   bool get showAppBar => widget.showAppBar;
 
   @override
   void initState() {
     super.initState();
-    _syncTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (!mounted || _isSyncing) return;
-      _isSyncing = true;
-      try {
-        await BuddyRepository.instance.loadRemoteMeetups();
-      } finally {
-        _isSyncing = false;
+    _refreshSync();
+    _syncTimer = Timer.periodic(const Duration(seconds: 1), (_) => _refreshSync());
+  }
+
+  Future<void> _refreshSync() async {
+    if (!mounted || _isSyncing) return;
+    _isSyncing = true;
+    try {
+      await BuddyRepository.instance.loadRemoteMeetups();
+      final uid = BuddyRepository.instance.currentUser?.id;
+      if (uid != null) {
+        final counts = await SupabaseService.instance.fetchUnreadChatCounts(uid);
+        if (mounted) {
+          setState(() => _unreadChatCounts = counts);
+        }
       }
-    });
+    } finally {
+      _isSyncing = false;
+    }
   }
 
   @override
@@ -1198,7 +1209,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: ElevatedButton.icon(
+                                child: ElevatedButton(
                                   onPressed: () async {
                                     await SupabaseService.instance.acceptSuggestedMeetupTime(
                                       b.id,
@@ -1217,25 +1228,23 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: AppTheme.success,
                                     foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(vertical: 9),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
-                                  icon: const Icon(Icons.check_rounded, size: 16),
-                                  label: const Text('Accept New Time', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                  child: const Text('Accept', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: OutlinedButton.icon(
+                                child: OutlinedButton(
                                   onPressed: () => _confirmCancelMeetup(context, b),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: Colors.red.shade700,
                                     side: BorderSide(color: Colors.red.shade300),
-                                    padding: const EdgeInsets.symmetric(vertical: 9),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
-                                  icon: const Icon(Icons.close_rounded, size: 16),
-                                  label: const Text('Decline', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                  child: const Text('Decline', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
                                 ),
                               ),
                             ],
@@ -1549,16 +1558,14 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           ),
                                         ],
                                       ),
-                                      if (compensation > 0) ...[
-                                        const SizedBox(height: 6),
+                                      if (compensation > 0)
                                         const Align(
                                           alignment: Alignment.centerLeft,
                                           child: Text(
-                                            'Inconvenience compensation (₹50.00) has been added to your wallet.',
-                                            style: TextStyle(fontSize: 11, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                                            '(Added to your wallet)',
+                                            style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
                                           ),
                                         ),
-                                      ],
                                     ],
                                   );
                                 },
@@ -1619,16 +1626,14 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           ),
                                         ],
                                       ),
-                                      if (compensation > 0) ...[
-                                        const SizedBox(height: 6),
+                                      if (compensation > 0)
                                         const Align(
                                           alignment: Alignment.centerLeft,
                                           child: Text(
-                                            'Inconvenience compensation (₹50.00) has been added to your wallet.',
-                                            style: TextStyle(fontSize: 11, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                                            '(Added to your wallet)',
+                                            style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
                                           ),
                                         ),
-                                      ],
                                     ],
                                   );
                                 },
@@ -1811,7 +1816,26 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
-                          label: const Text('Chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                          label: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                              if ((_unreadChatCounts[b.id] ?? 0) > 0) ...[
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFDC2626),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '${_unreadChatCounts[b.id]}',
+                                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         )
                       else
                         const SizedBox.shrink(),
@@ -1952,7 +1976,7 @@ class _ConfirmAvailabilityButtonState extends State<_ConfirmAvailabilityButton> 
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton.icon(
+    return ElevatedButton(
       onPressed: _isLoading
           ? null
           : () async {
@@ -1966,16 +1990,19 @@ class _ConfirmAvailabilityButtonState extends State<_ConfirmAvailabilityButton> 
       style: ElevatedButton.styleFrom(
         backgroundColor: AppTheme.success,
         foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      icon: _isLoading
+      child: _isLoading
           ? const SizedBox(
-              width: 14,
-              height: 14,
+              width: 16,
+              height: 16,
               child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
             )
-          : const Icon(Icons.check_rounded, size: 16),
-      label: const Text('Confirm Availability', style: TextStyle(fontSize: 12.5)),
+          : const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Confirm Availability', maxLines: 1, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+            ),
     );
   }
 }

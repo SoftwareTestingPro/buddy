@@ -416,8 +416,6 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                   icon: const Icon(Icons.warning_amber_rounded, size: 17),
                   label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
-                  ),
-                ),
               ],
             ),
           ],
@@ -479,9 +477,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                   icon: const Icon(Icons.warning_amber_rounded, size: 17),
                   label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
-                ),
               ),
-            ),
           ],
 
           // Default view for any spectator/guest or fallback

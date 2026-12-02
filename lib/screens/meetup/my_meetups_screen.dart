@@ -1619,7 +1619,10 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          const Text('Amount Refunded to You:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                                          Text(
+                                            compensation > 0 ? 'Total Refund & Compensation:' : 'Amount Refunded to You:',
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                          ),
                                           Text(
                                             '₹${totalRefunded.toStringAsFixed(2)}',
                                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF16A34A)),
@@ -1627,11 +1630,11 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         ],
                                       ),
                                       if (compensation > 0)
-                                        const Align(
+                                        Align(
                                           alignment: Alignment.centerLeft,
                                           child: Text(
-                                            '(Added to your wallet)',
-                                            style: TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
+                                            '₹${(grossAmount - clientPenalty).toStringAsFixed(2)} to original payment mode • ₹${compensation.toStringAsFixed(2)} to wallet',
+                                            style: const TextStyle(fontSize: 10.5, color: AppTheme.textMuted),
                                           ),
                                         ),
                                     ],

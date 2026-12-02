@@ -1910,16 +1910,17 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               b.status != MeetupStatus.noShow &&
                               b.status != MeetupStatus.expired &&
                               !(b.status == MeetupStatus.pending && b.autoExpiryDeadline.isBefore(DateTime.now())))
-                            TextButton.icon(
+                            ElevatedButton(
                               onPressed: () => _confirmCancelMeetup(context, b),
-                              style: TextButton.styleFrom(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFFEF2F2),
                                 foregroundColor: Colors.red.shade700,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                elevation: 0,
+                                side: BorderSide(color: Colors.red.shade200),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
-                              icon: const Icon(Icons.cancel_outlined, size: 15),
-                              label: const Text('Cancel meetup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                              child: const Text('Cancel meetup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                             ),
                         ],
                       ),

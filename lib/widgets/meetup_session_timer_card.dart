@@ -133,21 +133,20 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                           });
 
                           final nav = Navigator.of(ctx);
-                          final messenger = ScaffoldMessenger.of(context);
                           final success = await BuddyRepository.instance.verifyAndEndMeetup(
                             widget.meetup.id,
                             entered,
                           );
 
                           if (success) {
-                            if (ctx.mounted) nav.pop();
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text('Meetup concluded successfully! Meetup marked completed.'),
-                                backgroundColor: AppTheme.success,
-                              ),
-                            );
+                            nav.pop();
                             if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Meetup concluded successfully! Meetup marked completed.'),
+                                  backgroundColor: AppTheme.success,
+                                ),
+                              );
                               ReviewSubmissionDialog.show(context, widget.meetup);
                             }
                           } else if (ctx.mounted) {

@@ -231,6 +231,9 @@ class BuddyRepository extends ChangeNotifier {
             endPin: row['end_pin']?.toString() ?? '',
             completedAt: parsedCompletedAt,
             cancelledAt: parsedCancelledAt,
+            suggestedDateTime: row['suggested_date_time'] != null
+                ? DateTime.tryParse(row['suggested_date_time'].toString())?.toLocal()
+                : null,
             paymentStatus: row['payment_status']?.toString() ?? 'heldInEscrow',
             cancelledByUserId: row['cancelled_by_user_id']?.toString() ?? '',
             cancellationReason: row['cancellation_reason']?.toString() ?? '',
@@ -593,7 +596,8 @@ class BuddyRepository extends ChangeNotifier {
         buddyName: old.buddyName,
         activity: old.activity,
         city: old.city,
-        dateTime: newDateTime,
+        dateTime: old.dateTime,
+        suggestedDateTime: newDateTime,
         durationHours: old.durationHours,
         hourlyRate: old.hourlyRate,
         totalAmount: old.totalAmount,
@@ -612,7 +616,7 @@ class BuddyRepository extends ChangeNotifier {
       await _saveMeetups();
       notifyListeners();
 
-      await SupabaseService.instance.updateMeetupDateTime(meetupId, newDateTime);
+      await SupabaseService.instance.updateMeetupSuggestedTime(meetupId, newDateTime);
 
       // Notify Client about proposed alternate time
       final formattedTime = '${newDateTime.day}/${newDateTime.month} at ${newDateTime.hour.toString().padLeft(2, '0')}:${newDateTime.minute.toString().padLeft(2, '0')}';

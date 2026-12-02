@@ -20,6 +20,7 @@ class Meetup {
   final DateTime? startedAt;
   final DateTime? completedAt;
   final DateTime? cancelledAt;
+  final DateTime? suggestedDateTime;
   final String paymentStatus; // 'escrow_held', 'released_to_buddy', 'refunded_to_client', 'dispute_held'
   final String cancelledByUserId;
   final String cancellationReason;
@@ -47,6 +48,7 @@ class Meetup {
     this.startedAt,
     this.completedAt,
     this.cancelledAt,
+    this.suggestedDateTime,
     this.paymentStatus = 'escrow_held',
     this.cancelledByUserId = '',
     this.cancellationReason = '',
@@ -97,6 +99,7 @@ class Meetup {
       'startedAt': startedAt?.toIso8601String(),
       'completedAt': completedAt?.toIso8601String(),
       'cancelledAt': cancelledAt?.toIso8601String(),
+      'suggestedDateTime': suggestedDateTime?.toIso8601String(),
       'paymentStatus': paymentStatus,
       'cancelledByUserId': cancelledByUserId,
       'cancellationReason': cancellationReason,
@@ -138,6 +141,7 @@ class Meetup {
       startedAt: (json['startedAt'] ?? json['started_at']) != null ? DateTime.tryParse((json['startedAt'] ?? json['started_at']) as String) : null,
       completedAt: (json['completedAt'] ?? json['completed_at']) != null ? DateTime.tryParse((json['completedAt'] ?? json['completed_at']) as String) : null,
       cancelledAt: (json['cancelledAt'] ?? json['cancelled_at']) != null ? DateTime.tryParse((json['cancelledAt'] ?? json['cancelled_at']) as String) : null,
+      suggestedDateTime: (json['suggestedDateTime'] ?? json['suggested_date_time']) != null ? DateTime.tryParse((json['suggestedDateTime'] ?? json['suggested_date_time']) as String) : null,
       paymentStatus: (json['paymentStatus'] ?? json['payment_status']) as String? ?? 'escrow_held',
       cancelledByUserId: json['cancelledByUserId'] as String? ?? json['cancelled_by_user_id'] as String? ?? '',
       cancellationReason: json['cancellationReason'] as String? ?? json['cancellation_reason'] as String? ?? '',

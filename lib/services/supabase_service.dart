@@ -349,6 +349,42 @@ class SupabaseService {
     return false;
   }
 
+  Future<bool> updateMeetupSuggestedTime(String meetupId, DateTime suggestedDateTime) async {
+    if (!isConfigured) return false;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetups?id=eq.$meetupId');
+      final response = await http.patch(
+        url,
+        headers: _headers,
+        body: jsonEncode({'suggested_date_time': suggestedDateTime.toUtc().toIso8601String()}),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('[SupabaseService] Error updating suggested_date_time: $e');
+      return false;
+    }
+  }
+
+  Future<bool> acceptSuggestedMeetupTime(String meetupId, DateTime newDateTime) async {
+    if (!isConfigured) return false;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetups?id=eq.$meetupId');
+      final response = await http.patch(
+        url,
+        headers: _headers,
+        body: jsonEncode({
+          'date_time': newDateTime.toUtc().toIso8601String(),
+          'suggested_date_time': null,
+          'status': 'confirmed',
+        }),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('[SupabaseService] Error accepting suggested time: $e');
+      return false;
+    }
+  }
+
   Future<bool> updateMeetupDateTime(String meetupId, DateTime newDateTime) async {
     if (!isConfigured) return false;
     try {

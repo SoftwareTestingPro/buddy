@@ -4,6 +4,7 @@ import '../../models/meetup.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../services/notification_service.dart';
+import '../../services/supabase_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/google_auth_dialog.dart';
 import '../explore/buddy_detail_screen.dart';
@@ -190,17 +191,18 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                           });
 
                           final nav = Navigator.of(ctx);
-                          final messenger = ScaffoldMessenger.of(context);
                           final success = await BuddyRepository.instance.verifyAndStartMeetup(meetup.id, entered);
 
                           if (success) {
-                            if (ctx.mounted) nav.pop();
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text('Meetup verified! Timer started for ${meetup.durationHours} hours.'),
-                                backgroundColor: AppTheme.success,
-                              ),
-                            );
+                            nav.pop();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Meetup verified! Timer started for ${meetup.durationHours} hours.'),
+                                  backgroundColor: AppTheme.success,
+                                ),
+                              );
+                            }
                           } else if (ctx.mounted) {
                             setState(() {
                               isSubmitting = false;
@@ -421,6 +423,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
       }
     }
 
+    final messenger = ScaffoldMessenger.of(context);
     final reasonController = TextEditingController();
     String? reasonError;
 
@@ -515,21 +518,19 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
       ),
     );
 
-    if (cancellationReason != null && cancellationReason.isNotEmpty && context.mounted) {
+    if (cancellationReason != null && cancellationReason.isNotEmpty) {
       await BuddyRepository.instance.updateMeetupStatus(
         meetup.id,
         MeetupStatus.cancelled,
         cancelledByUserId: currentUid,
         cancellationReason: cancellationReason,
       );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Meetup request has been cancelled.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Meetup request has been cancelled.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -1002,9 +1003,38 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     if (!isCurrentUserCanceller &&
                                         b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2) ...[
                                       const SizedBox(height: 4),
-                                      const Text(
-                                        'Convenience Compensation: + ₹50 (last-minute cancellation)',
-                                        style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w800),
+                                      Text(
+                                        'Inconvenience Compensation: + ₹50 (last-minute cancellation by $otherPartyName)',
+                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w800),
+                                      ),
+                                    ],
+                                    if (b.penaltyAmount > 0) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        () {
+                                          final hoursBefore = b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours;
+                                          final isLessThan2h = hoursBefore < 2;
+                                          if (wasCancelledByBuddy) {
+                                            if (isCurrentUserCanceller) {
+                                              return isLessThan2h
+                                                  ? 'Penalty deducted: ₹${b.penaltyAmount.toStringAsFixed(2)} (cancelled when < 2 hours remained before meetup).'
+                                                  : 'Penalty deducted: ₹${b.penaltyAmount.toStringAsFixed(2)} (cancelled confirmed meetup > 2 hours before start).';
+                                            }
+                                            return isLessThan2h
+                                                ? 'Full amount refunded (cancelled by ${b.buddyName} when < 2 hours remained).'
+                                                : 'Full amount refunded (cancelled by ${b.buddyName}).';
+                                          } else {
+                                            if (isCurrentUserCanceller) {
+                                              return isLessThan2h
+                                                  ? 'Cancellation fee deducted: ₹${b.penaltyAmount.toStringAsFixed(2)} (30% — cancelled when < 2 hours remained).'
+                                                  : 'Cancellation fee deducted: ₹${b.penaltyAmount.toStringAsFixed(2)} (5% — cancelled confirmed meetup > 2 hours before start).';
+                                            }
+                                            return isLessThan2h
+                                                ? 'Cancelled by ${b.clientName} when < 2 hours remained before meetup.'
+                                                : 'Cancelled by ${b.clientName} (> 2 hours before meetup).';
+                                          }
+                                        }(),
+                                        style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D), fontWeight: FontWeight.w600),
                                       ),
                                     ],
                                   ],
@@ -1133,9 +1163,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                   if (repo.currentUser != null &&
                       repo.currentUser!.id == b.clientId &&
                       b.status == MeetupStatus.pending &&
-                      NotificationService.instance.notifications.any(
-                        (n) => n.meetupId == b.id && n.type == 'meetup_rescheduled',
-                      )) ...[
+                      b.suggestedDateTime != null) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       margin: const EdgeInsets.only(bottom: 12),
@@ -1148,7 +1176,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${b.buddyName} proposed a new time',
+                            '${b.buddyName} suggested a new time: ${_formatMeetupDateTime(b.suggestedDateTime!, b.durationHours)}',
                             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                           ),
                           const SizedBox(height: 8),
@@ -1157,10 +1185,11 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
-                                    await BuddyRepository.instance.updateMeetupStatus(
+                                    await SupabaseService.instance.acceptSuggestedMeetupTime(
                                       b.id,
-                                      MeetupStatus.confirmed,
+                                      b.suggestedDateTime!,
                                     );
+                                    await BuddyRepository.instance.loadRemoteMeetups();
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(
@@ -1480,7 +1509,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         Row(
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                           children: [
-                                            const Text('Convenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
+                                            const Text('Inconvenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
                                             Text('+ ₹${compensation.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
                                           ],
                                         ),
@@ -1505,6 +1534,16 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           ),
                                         ],
                                       ),
+                                      if (compensation > 0) ...[
+                                        const SizedBox(height: 6),
+                                        const Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            'Inconvenience compensation (₹50.00) has been added to your wallet.',
+                                            style: TextStyle(fontSize: 11, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   );
                                 },
@@ -1514,7 +1553,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                 builder: (context) {
                                   final cancelledByBuddy = b.status == MeetupStatus.expired || b.cancelledByUserId == b.buddyId;
                                   final clientPenalty = cancelledByBuddy ? 0.0 : b.penaltyAmount;
-                                  final isLastMinuteByBuddy = cancelledByBuddy &&
+                                  final isLastMinuteByBuddy = b.status != MeetupStatus.expired &&
+                                      cancelledByBuddy &&
                                       b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2;
                                   final compensation = isLastMinuteByBuddy ? 50.0 : 0.0;
                                   final totalRefunded = (grossAmount - clientPenalty + compensation).clamp(0.0, double.infinity);
@@ -1548,7 +1588,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         Row(
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                           children: [
-                                            const Text('Convenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
+                                            const Text('Inconvenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
                                             Text('+ ₹${compensation.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
                                           ],
                                         ),
@@ -1564,6 +1604,16 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           ),
                                         ],
                                       ),
+                                      if (compensation > 0) ...[
+                                        const SizedBox(height: 6),
+                                        const Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            'Inconvenience compensation (₹50.00) has been added to your wallet.',
+                                            style: TextStyle(fontSize: 11, color: Color(0xFF15803D), fontWeight: FontWeight.w600),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   );
                                 },
@@ -1752,19 +1802,17 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     side: BorderSide(
                                       color: alreadyReviewed ? Colors.transparent : const Color(0xFFFDE68A),
                                     ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
                                   icon: Icon(
                                     alreadyReviewed ? Icons.check_circle_rounded : Icons.star_rate_rounded,
-                                    size: 14,
+                                    size: 17,
                                     color: alreadyReviewed ? AppTheme.textMuted : const Color(0xFFD97706),
                                   ),
                                   label: Text(
                                     alreadyReviewed ? 'Reviewed' : 'Rate & Review',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                                   ),
                                 );
                               },

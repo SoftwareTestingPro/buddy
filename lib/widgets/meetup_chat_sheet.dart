@@ -64,7 +64,10 @@ class _MeetupChatSheetState extends State<MeetupChatSheet> {
   }
 
   Future<void> _connectRealtime() async {
-    if (kIsWeb) return; // Fallback: WebSocket in dart:io is for mobile/desktop
+    if (kIsWeb) {
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 2), (_) => _loadMessages());
+      return;
+    }
     try {
       final host = Uri.parse(AppConfig.supabaseUrl).host;
       final wsUrl = 'wss://$host/realtime/v1/websocket?apikey=${AppConfig.supabaseAnonKey}&vsn=1.0.0';

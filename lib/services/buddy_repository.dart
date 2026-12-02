@@ -7,7 +7,6 @@ import '../config/app_config.dart';
 import '../models/user_profile.dart';
 import '../models/meetup.dart';
 import '../models/review.dart';
-import 'mock_data.dart';
 import 'notification_service.dart';
 import 'supabase_service.dart';
 
@@ -104,7 +103,6 @@ class BuddyRepository extends ChangeNotifier {
 
   Future<void> init() async {
     _setLoading(true);
-    _buddies.addAll(MockData.sampleBuddies);
 
     // Fetch live registered buddies from Supabase
     await loadRemoteBuddies();
@@ -132,19 +130,9 @@ class BuddyRepository extends ChangeNotifier {
       }
     }
 
-    // Load cached meetups
-    final meetupsJson = prefs.getStringList('cached_meetups') ?? [];
-    for (final item in meetupsJson) {
-      try {
-        _meetups.add(Meetup.fromJson(jsonDecode(item) as Map<String, dynamic>));
-      } catch (e) {
-        debugPrint('Error restoring meetup: $e');
-      }
-    }
-
-    // Load cached wishlist
-    final wishlist = prefs.getStringList('cached_wishlist') ?? [];
-    _wishlistBuddyIds.addAll(wishlist);
+    // Clear any legacy local caches for meetups/wishlist; Supabase is the source of truth
+    await prefs.remove('cached_meetups');
+    await prefs.remove('cached_wishlist');
 
     // Refresh meetups & wishlist from Supabase if user exists
     if (_currentUser != null) {
@@ -182,9 +170,8 @@ class BuddyRepository extends ChangeNotifier {
     try {
       final remoteData = await SupabaseService.instance.fetchUserMeetups(_currentUser!.id);
       
-      // If remote returned records, synchronize them with local cache
-      if (remoteData.isNotEmpty) {
-        final remotemeetups = remoteData.map((row) {
+      // Synchronize remote meetups with local cache (including empty list when deleted remotely)
+      final remotemeetups = remoteData.map((row) {
           final rawDateTimeStr = row['date_time']?.toString() ?? '';
           DateTime parsedDateTime = DateTime.tryParse(rawDateTimeStr) ?? DateTime.now();
           // Ensure timestamp is converted from UTC to local IST
@@ -252,22 +239,16 @@ class BuddyRepository extends ChangeNotifier {
           );
         }).toList();
 
-        // Merge remote meetups with existing meetups so newly created local meetups aren't lost
-        for (final rb in remotemeetups) {
-          final idx = _meetups.indexWhere((b) => b.id == rb.id);
-          if (idx >= 0) {
-            _meetups[idx] = rb;
-          } else {
-            _meetups.add(rb);
-          }
-        }
+        // Replace local meetups with remote source of truth
+        _meetups
+          ..clear()
+          ..addAll(remotemeetups);
 
         // Check for any pending meetups that reached within 2 hours of meetup time and auto-expire them
         await _checkAndExpirePendingmeetups();
 
         await _saveMeetups();
         notifyListeners();
-      }
     } catch (e) {
       debugPrint('Error loading remote meetups: $e');
     }
@@ -283,11 +264,10 @@ class BuddyRepository extends ChangeNotifier {
     if (_currentUser == null) return;
     try {
       final remoteWishlist = await SupabaseService.instance.fetchUserWishlist(_currentUser!.id);
-      if (remoteWishlist.isNotEmpty) {
-        _wishlistBuddyIds.addAll(remoteWishlist);
-        await _saveWishlist();
-        notifyListeners();
-      }
+      _wishlistBuddyIds
+        ..clear()
+        ..addAll(remoteWishlist);
+      notifyListeners();
     } catch (e) {
       debugPrint('Error loading remote wishlist: $e');
     }
@@ -317,8 +297,7 @@ class BuddyRepository extends ChangeNotifier {
   }
 
   Future<void> _saveWishlist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('cached_wishlist', _wishlistBuddyIds.toList());
+    notifyListeners();
   }
 
   /// Subscribe to a plan
@@ -1393,9 +1372,10 @@ class BuddyRepository extends ChangeNotifier {
       debugPrint('Error signing out of Google: $e');
     }
     _currentUser = null;
+    _meetups.clear();
+    _wishlistBuddyIds.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('cached_user_profile');
-    _wishlistBuddyIds.clear();
     await prefs.remove('cached_wishlist');
     notifyListeners();
   }
@@ -1433,9 +1413,6 @@ class BuddyRepository extends ChangeNotifier {
   }
 
   Future<void> _saveMeetups() async {
-    final prefs = await SharedPreferences.getInstance();
-    final list = _meetups.map((b) => jsonEncode(b.toJson())).toList();
-    await prefs.setStringList('cached_meetups', list);
     notifyListeners();
   }
 }

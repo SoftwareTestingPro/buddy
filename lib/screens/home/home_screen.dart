@@ -3,7 +3,6 @@ import '../../data/india_location_data.dart';
 import '../../data/app_data.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
-import '../../services/mock_data.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/buddy_card.dart';

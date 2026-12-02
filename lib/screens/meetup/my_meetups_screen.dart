@@ -46,20 +46,10 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
         ),
       );
     } else {
-      // If full buddy record is not present, construct profile from meetup info
-      final fallbackBuddy = UserProfile(
-        id: meetup.buddyId,
-        fullName: meetup.buddyName,
-        email: '',
-        phoneNumber: '',
-        city: meetup.city,
-        hourlyRate: meetup.hourlyRate,
-        categories: [meetup.activity],
-        bio: 'Local companion based in ${meetup.city}.',
-      );
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => BuddyDetailScreen(buddy: fallbackBuddy),
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('User no longer exists.'),
+          backgroundColor: Colors.red,
         ),
       );
     }
@@ -967,26 +957,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         style: const TextStyle(fontSize: 11.5, color: Color(0xFFB91C1C), fontWeight: FontWeight.w500),
                                       ),
                                     ],
-                                    const SizedBox(height: 4),
-                                    if (b.penaltyAmount <= 0)
-                                      Text(
-                                        'Complete amount (₹${b.totalAmount.toInt()}) has been refunded.',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D), fontWeight: FontWeight.w600),
-                                      )
-                                    else ...[
-                                      Text(
-                                        'Paid Initially: ₹${b.totalAmount.toInt()}',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFF7F1D1D)),
-                                      ),
-                                      Text(
-                                        'Deduction / Penalty: - ₹${b.penaltyAmount.toInt()}',
-                                        style: const TextStyle(fontSize: 11, color: Color(0xFFB91C1C), fontWeight: FontWeight.w600),
-                                      ),
-                                      Text(
-                                        'Refunded Amount: ₹${(b.totalAmount - b.penaltyAmount).clamp(0.0, double.infinity).toInt()}',
-                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w800),
-                                      ),
-                                    ],
                                     if (!isCurrentUserCanceller &&
                                         b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2) ...[
                                       const SizedBox(height: 4),
@@ -1268,9 +1238,11 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      isBuddyOfMeetup
-                                          ? (isCompleted ? 'Payout Receipt (Disbursed to UPI)' : 'Estimated Payout Breakup')
-                                          : (isCompleted ? 'Payment Receipt (Settled via Escrow)' : 'Escrow Payment Breakup'),
+                                      b.status == MeetupStatus.cancelled
+                                          ? 'Cancellation Breakup'
+                                          : (isBuddyOfMeetup
+                                              ? (isCompleted ? 'Payout Receipt (Disbursed to UPI)' : 'Estimated Payout Breakup')
+                                              : (isCompleted ? 'Payment Receipt (Settled via Escrow)' : 'Escrow Payment Breakup')),
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -1301,6 +1273,56 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               ],
                             ),
                             const SizedBox(height: 10),
+                            if (b.status == MeetupStatus.cancelled && !isBuddyOfMeetup) ...[
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Total Amount Paid:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                  Text('₹${grossAmount.toInt()}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Cancellation Charges:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                  Text(
+                                    b.penaltyAmount > 0 ? '- ₹${b.penaltyAmount.toInt()}' : '₹0',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: b.penaltyAmount > 0 ? const Color(0xFFDC2626) : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Penalty Amount:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                  Text(
+                                    b.penaltyAmount > 0 ? '- ₹${b.penaltyAmount.toInt()}' : '₹0',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: b.penaltyAmount > 0 ? const Color(0xFFDC2626) : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 14, thickness: 1, color: Color(0xFFE2E8F0)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Amount Refunded to You:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
+                                  Text(
+                                    '₹${(grossAmount - b.penaltyAmount).clamp(0.0, double.infinity).toInt()}',
+                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF16A34A)),
+                                  ),
+                                ],
+                              ),
+                            ] else ...[
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
@@ -1457,18 +1479,15 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                 ],
                               ),
                             ],
+                            ],
                           ],
                         ),
                       );
                     },
                   ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      Text(
-                        'Total: ₹${b.totalAmount.toInt()}',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: AppTheme.primary),
-                      ),
                       Row(
                         children: [
                           // If session is completed, show Rate & Review button for both User1 and User2

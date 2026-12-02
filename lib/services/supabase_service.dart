@@ -192,6 +192,10 @@ class SupabaseService {
     if (!isConfigured) return false;
 
     try {
+      // Delete reviews received by this user (keep reviews given by them to buddies)
+      final reviewsUrl = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/reviews?target_user_id=eq.$userId');
+      await http.delete(reviewsUrl, headers: _headers);
+
       final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/profiles?id=eq.$userId');
       final Map<String, dynamic> payloadMap = {};
       if (rating != null) payloadMap['rating'] = rating;
@@ -218,6 +222,10 @@ class SupabaseService {
     if (!isConfigured) return false;
 
     try {
+      // Delete reviews received by this user (keep reviews given by them to buddies)
+      final reviewsUrl = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/reviews?target_user_id=eq.$userId');
+      await http.delete(reviewsUrl, headers: _headers);
+
       final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/profiles?id=eq.$userId');
       final response = await http.delete(url, headers: _headers);
 

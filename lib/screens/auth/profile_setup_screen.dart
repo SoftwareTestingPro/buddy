@@ -8,7 +8,6 @@ import '../../data/india_location_data.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../data/app_data.dart';
-import '../../services/mock_data.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../../widgets/app_avatar.dart';

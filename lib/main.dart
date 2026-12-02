@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'config/app_config.dart';
 import 'screens/auth/google_login_screen.dart';
 import 'screens/auth/profile_setup_screen.dart';
@@ -35,6 +37,7 @@ class BuddyApp extends StatelessWidget {
       title: 'Buddy - Hire a Buddy or Become One',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      builder: (context, child) => _OfflineGuard(child: child ?? const SizedBox.shrink()),
       home: const AuthGate(),
     );
   }
@@ -69,6 +72,117 @@ class AuthGate extends StatelessWidget {
 
         return const HomeScreen();
       },
+    );
+  }
+}
+
+class _OfflineGuard extends StatefulWidget {
+  final Widget child;
+  const _OfflineGuard({required this.child});
+
+  @override
+  State<_OfflineGuard> createState() => _OfflineGuardState();
+}
+
+class _OfflineGuardState extends State<_OfflineGuard> {
+  bool _isOffline = false;
+  Timer? _timer;
+
+  static const ColorFilter _greyscaleFilter = ColorFilter.matrix(<double>[
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0,      0,      0,      1, 0,
+  ]);
+
+  @override
+  void initState() {
+    super.initState();
+    _checkConnectivity();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _checkConnectivity());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkConnectivity() async {
+    bool offline = false;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/');
+      await http.get(
+        url,
+        headers: {'apikey': AppConfig.supabaseAnonKey},
+      ).timeout(const Duration(seconds: 3));
+      offline = false;
+    } catch (_) {
+      offline = true;
+    }
+    if (mounted && offline != _isOffline) {
+      setState(() => _isOffline = offline);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isOffline) return widget.child;
+
+    return Stack(
+      children: [
+        AbsorbPointer(
+          absorbing: true,
+          child: ColorFiltered(
+            colorFilter: _greyscaleFilter,
+            child: Opacity(
+              opacity: 0.65,
+              child: widget.child,
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: Material(
+            color: const Color(0xFFDC2626),
+            elevation: 6,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  children: [
+                    const Icon(Icons.wifi_off_rounded, color: Colors.white, size: 18),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'You are offline. Connect to internet to continue.',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _checkConnectivity,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

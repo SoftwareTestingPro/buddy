@@ -611,7 +611,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                         Text('No Meetups Yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         SizedBox(height: 8),
                         Text(
-                          'Browse verified buddies and schedule your first meetup!',
+                          'Explore buddies and request your first meetup!',
+                          textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                         ),
                       ],

@@ -126,6 +126,9 @@ class BuddyRepository extends ChangeNotifier {
               _currentUser = remote;
               _saveUserSession();
               notifyListeners();
+            } else {
+              // Profile was deleted from Supabase — sign out locally
+              signOut();
             }
           });
         }

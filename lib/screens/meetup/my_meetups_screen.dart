@@ -8,6 +8,7 @@ import '../../services/supabase_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/google_auth_dialog.dart';
 import '../explore/buddy_detail_screen.dart';
+import '../../widgets/meetup_chat_sheet.dart';
 import '../../widgets/meetup_session_timer_card.dart';
 import '../../widgets/review_submission_dialog.dart';
 
@@ -1816,6 +1817,23 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                   ),
                                 );
                               },
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          if (b.status == MeetupStatus.confirmed ||
+                              b.status == MeetupStatus.inProgress ||
+                              b.status == MeetupStatus.completed) ...[
+                            OutlinedButton.icon(
+                              onPressed: () => MeetupChatSheet.show(context, b),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppTheme.primary,
+                                side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.4)),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
+                              label: const Text('Chat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             ),
                             const SizedBox(width: 8),
                           ],

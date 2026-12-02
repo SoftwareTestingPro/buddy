@@ -401,6 +401,49 @@ class SupabaseService {
     }
   }
 
+  Future<List<Map<String, dynamic>>> fetchMeetupMessages(String meetupId) async {
+    if (!isConfigured) return [];
+    try {
+      final url = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/meetup_messages?meetup_id=eq.$meetupId&order=created_at.asc',
+      );
+      final response = await http.get(url, headers: _headers);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.cast<Map<String, dynamic>>();
+      }
+    } catch (e) {
+      debugPrint('[SupabaseService] Error fetching meetup messages: $e');
+    }
+    return [];
+  }
+
+  Future<bool> sendMeetupMessage({
+    required String meetupId,
+    required String senderId,
+    required String senderName,
+    required String message,
+  }) async {
+    if (!isConfigured) return false;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetup_messages');
+      final response = await http.post(
+        url,
+        headers: _headers,
+        body: jsonEncode({
+          'meetup_id': meetupId,
+          'sender_id': senderId,
+          'sender_name': senderName,
+          'message': message,
+        }),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('[SupabaseService] Error sending meetup message: $e');
+      return false;
+    }
+  }
+
   /// Create and store a notification in Supabase for user1 or user2
   Future<bool> sendNotification(Map<String, dynamic> notificationData) async {
     if (!isConfigured) {

@@ -630,20 +630,34 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
           if (d == yesterdayStart) return 'Yesterday';
           if (d.isAfter(tomorrowStart) && d.isBefore(nextWeekStart)) return 'This Week';
           if (!d.isBefore(nextWeekStart) && d.isBefore(nextWeekEnd)) return 'Next Week';
-          if (d.isAfter(todayStart)) return 'Next Month';
+          if (d.isAfter(todayStart) && d.year == now.year && d.month == now.month) return 'This Month';
+          final isNextMonth = (d.year == now.year && d.month == now.month + 1) ||
+              (now.month == 12 && d.year == now.year + 1 && d.month == 1);
+          if (isNextMonth) return 'Next Month';
+          if (d.isAfter(todayStart)) return 'Future Meetups';
           if (!d.isBefore(lastWeekStart) && d.isBefore(thisWeekStart)) return 'Last Week';
-          return 'Last Month';
+          if (!d.isBefore(thisWeekStart) && d.isBefore(yesterdayStart)) return 'Earlier This Week';
+          if (d.year == now.year && d.month == now.month && d.isBefore(lastWeekStart)) return 'Earlier This Month';
+          final isLastMonth = (d.year == now.year && d.month == now.month - 1) ||
+              (now.month == 1 && d.year == now.year - 1 && d.month == 12);
+          if (isLastMonth) return 'Last Month';
+          return 'Past Meetups';
         }
 
         const bucketOrder = [
+          'Future Meetups',
           'Next Month',
+          'This Month',
           'Next Week',
           'This Week',
           'Tomorrow',
           'Today',
           'Yesterday',
+          'Earlier This Week',
           'Last Week',
+          'Earlier This Month',
           'Last Month',
+          'Past Meetups',
         ];
 
         final Map<String, List<Meetup>> grouped = {};
@@ -1783,8 +1797,24 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                     },
                   ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      if (b.status == MeetupStatus.confirmed ||
+                          b.status == MeetupStatus.inProgress ||
+                          b.status == MeetupStatus.completed)
+                        OutlinedButton.icon(
+                          onPressed: () => MeetupChatSheet.show(context, b),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppTheme.primary,
+                            side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.45)),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
+                          label: const Text('Chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                        )
+                      else
+                        const SizedBox.shrink(),
                       Row(
                         children: [
                           // If session is completed, show Rate & Review button for both User1 and User2
@@ -1817,23 +1847,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                   ),
                                 );
                               },
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          if (b.status == MeetupStatus.confirmed ||
-                              b.status == MeetupStatus.inProgress ||
-                              b.status == MeetupStatus.completed) ...[
-                            OutlinedButton.icon(
-                              onPressed: () => MeetupChatSheet.show(context, b),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.primary,
-                                side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.4)),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 15),
-                              label: const Text('Chat', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             ),
                             const SizedBox(width: 8),
                           ],

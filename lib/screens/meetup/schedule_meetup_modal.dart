@@ -25,6 +25,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
   final _notesController = TextEditingController();
   bool _agreedToSafety = false;
   bool _safetyError = false;
+  String? _availabilityError;
   bool _isSubmitting = false;
 
   @override
@@ -147,14 +148,13 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
       final endSuffix = widget.buddy.availabilityEndHour >= 12 ? 'PM' : 'AM';
       final endH12 = widget.buddy.availabilityEndHour == 0 ? 12 : (widget.buddy.availabilityEndHour > 12 ? widget.buddy.availabilityEndHour - 12 : widget.buddy.availabilityEndHour);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${widget.buddy.fullName} is available between $startH12:00 $startSuffix and $endH12:00 $endSuffix. Please select within these hours.'),
-          backgroundColor: AppTheme.warning,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      setState(() {
+        _availabilityError = '${widget.buddy.fullName} is available between $startH12:00 $startSuffix and $endH12:00 $endSuffix. Please select within these hours.';
+      });
       return;
+    }
+    if (_availabilityError != null) {
+      setState(() => _availabilityError = null);
     }
 
     // 3. Check for existing meetup slots collision (confirmed or inProgress)
@@ -341,6 +341,31 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                         ),
                       ],
                     ),
+                    if (_availabilityError != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF3C7),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFF59E0B)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _availabilityError!,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,

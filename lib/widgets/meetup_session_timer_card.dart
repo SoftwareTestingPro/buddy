@@ -132,28 +132,29 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                             errorMessage = null;
                           });
 
+                          final nav = Navigator.of(ctx);
+                          final messenger = ScaffoldMessenger.of(context);
                           final success = await BuddyRepository.instance.verifyAndEndMeetup(
                             widget.meetup.id,
                             entered,
                           );
 
-                          if (ctx.mounted) {
-                            if (success) {
-                              Navigator.of(ctx).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Meetup concluded successfully! Session marked completed.'),
-                                  backgroundColor: AppTheme.success,
-                                ),
-                              );
-                              // Prompt Buddy to submit star rating & review
+                          if (success) {
+                            if (ctx.mounted) nav.pop();
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                content: Text('Meetup concluded successfully! Meetup marked completed.'),
+                                backgroundColor: AppTheme.success,
+                              ),
+                            );
+                            if (context.mounted) {
                               ReviewSubmissionDialog.show(context, widget.meetup);
-                            } else {
-                              setState(() {
-                                isSubmitting = false;
-                                errorMessage = 'Invalid End PIN. Please check with client.';
-                              });
                             }
+                          } else if (ctx.mounted) {
+                            setState(() {
+                              isSubmitting = false;
+                              errorMessage = 'Invalid End PIN. Please check with client.';
+                            });
                           }
                         },
                   style: ElevatedButton.styleFrom(
@@ -401,12 +402,8 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
             ),
             const SizedBox(height: 10),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text(
-                  'Booked: ${widget.meetup.durationHours} hrs',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                ),
                 TextButton.icon(
                   onPressed: () => _handleClientDispute(context),
                   style: TextButton.styleFrom(
@@ -428,7 +425,7 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
           // Buddy View: Enter End PIN button & Auto-Complete fallback if client left early
           if (isBuddy) ...[
             Text(
-              'Ask client for their End PIN when session concludes to verify completion.',
+              'Ask ${widget.meetup.clientName} for their End PIN when meetup concludes to verify completion.',
               style: TextStyle(
                 fontSize: 12,
                 color: isExpired ? const Color(0xFF92400E) : const Color(0xFF3730A3),
@@ -465,6 +462,24 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                   ),
                 ],
               ],
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _handleClientDispute(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red.shade700,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: const Icon(Icons.warning_amber_rounded, size: 15),
+                label: const Text(
+                  'Companion Left Early / Dispute',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
             ),
           ],
 

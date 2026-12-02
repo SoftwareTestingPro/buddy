@@ -155,9 +155,9 @@ class SupabaseService {
         'upi_id': profile.upiId,
         'wallet_balance': profile.walletBalance,
         'escrow_balance': profile.escrowBalance,
-        'availability_start_hour': profile.availabilityStartHour,
-        'availability_end_hour': profile.availabilityEndHour,
-        'available_days': profile.availableDays,
+        'availability_start_hour': profile.isBuddy ? profile.availabilityStartHour : null,
+        'availability_end_hour': profile.isBuddy ? profile.availabilityEndHour : null,
+        'available_days': profile.isBuddy ? profile.availableDays : null,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
 

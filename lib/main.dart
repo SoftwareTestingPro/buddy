@@ -142,14 +142,14 @@ class _OfflineGuardState extends State<_OfflineGuard> {
           ),
         ),
         Positioned(
-          top: 0,
+          bottom: 0,
           left: 0,
           right: 0,
           child: Material(
             color: const Color(0xFFDC2626),
             elevation: 6,
             child: SafeArea(
-              bottom: false,
+              top: false,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(

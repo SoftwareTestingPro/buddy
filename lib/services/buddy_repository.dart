@@ -737,27 +737,45 @@ class BuddyRepository extends ChangeNotifier {
               );
             }
 
-            // Buddy gets penalty debt assigned to their account to be deducted from next payout
+            // Deduct penalty directly from buddy's wallet if sufficient balance; otherwise add to penaltyDebt for next payout
             if (penaltyAmount > 0) {
               if (_currentUser != null && _currentUser!.id == old.buddyId) {
-                final newDebt = _currentUser!.penaltyDebt + penaltyAmount;
-                _currentUser = _currentUser!.copyWith(penaltyDebt: newDebt);
-                await _saveUserSession();
-                await SupabaseService.instance.updateProfileStats(
-                  _currentUser!.id,
-                  penaltyDebt: newDebt,
-                );
+                if (_currentUser!.walletBalance >= penaltyAmount) {
+                  final newWallet = _currentUser!.walletBalance - penaltyAmount;
+                  _currentUser = _currentUser!.copyWith(walletBalance: newWallet);
+                  await _saveUserSession();
+                  await SupabaseService.instance.updateProfileStats(
+                    _currentUser!.id,
+                    walletBalance: newWallet,
+                  );
+                } else {
+                  final newDebt = _currentUser!.penaltyDebt + penaltyAmount;
+                  _currentUser = _currentUser!.copyWith(penaltyDebt: newDebt);
+                  await _saveUserSession();
+                  await SupabaseService.instance.updateProfileStats(
+                    _currentUser!.id,
+                    penaltyDebt: newDebt,
+                  );
+                }
               } else {
-                // Update remote companion's penalty debt in Supabase
+                // Update remote companion's wallet or penalty debt in Supabase
                 final buddyProfile = _buddies.firstWhere(
                   (b) => b.id == old.buddyId,
                   orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
                 );
-                final newDebt = buddyProfile.penaltyDebt + penaltyAmount;
-                await SupabaseService.instance.updateProfileStats(
-                  old.buddyId,
-                  penaltyDebt: newDebt,
-                );
+                if (buddyProfile.walletBalance >= penaltyAmount) {
+                  final newWallet = buddyProfile.walletBalance - penaltyAmount;
+                  await SupabaseService.instance.updateProfileStats(
+                    old.buddyId,
+                    walletBalance: newWallet,
+                  );
+                } else {
+                  final newDebt = buddyProfile.penaltyDebt + penaltyAmount;
+                  await SupabaseService.instance.updateProfileStats(
+                    old.buddyId,
+                    penaltyDebt: newDebt,
+                  );
+                }
               }
             }
           } else {

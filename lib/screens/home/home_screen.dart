@@ -119,7 +119,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListenableBuilder(
                   listenable: NotificationService.instance,
                   builder: (context, _) {
-                    final notifs = NotificationService.instance.notifications;
+                    final notifs = List.of(NotificationService.instance.notifications)
+                      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
                     if (notifs.isEmpty) {
                       return const Center(
                         child: Column(

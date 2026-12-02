@@ -24,6 +24,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
   final _locationController = TextEditingController();
   final _notesController = TextEditingController();
   bool _agreedToSafety = false;
+  bool _useWallet = true;
   bool _safetyError = false;
   String? _availabilityError;
   bool _isSubmitting = false;
@@ -197,15 +198,13 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
     }
 
     final currentUser = BuddyRepository.instance.currentUser;
-    if (currentUser != null && currentUser.walletBalance < _totalPrice) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Insufficient wallet balance (₹${currentUser.walletBalance.toInt()}). Need ₹${_totalPrice.toInt()} for escrow.'),
-          backgroundColor: Colors.red.shade700,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
+    final wallet = currentUser?.walletBalance ?? 0.0;
+    final walletUsed = _useWallet ? (wallet >= _totalPrice ? _totalPrice : wallet) : 0.0;
+    final remainingToPay = (_totalPrice - walletUsed).clamp(0.0, double.infinity);
+
+    if (remainingToPay > 0 && mounted) {
+      // TODO: Hook Cashfree Payment Gateway here for `remainingToPay`
+      // For now, proceed with split payment (walletUsed + remainingToPay via UPI/Card)
     }
 
     setState(() => _isSubmitting = true);
@@ -480,7 +479,8 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                       builder: (context) {
                         final currentUser = BuddyRepository.instance.currentUser;
                         final wallet = currentUser?.walletBalance ?? 0.0;
-                        final hasEnough = wallet >= _totalPrice;
+                        final walletUsed = _useWallet ? (wallet >= _totalPrice ? _totalPrice : wallet) : 0.0;
+                        final remainingToPay = (_totalPrice - walletUsed).clamp(0.0, double.infinity);
 
                         return Container(
                           padding: const EdgeInsets.all(14),
@@ -491,33 +491,53 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                           ),
                           child: Column(
                             children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
+                              if (wallet > 0) ...[
+                                InkWell(
+                                  onTap: () => setState(() => _useWallet = !_useWallet),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Row(
                                     children: [
-                                      const Icon(Icons.account_balance_wallet_outlined, size: 16, color: AppTheme.textSecondary),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Wallet: ₹${wallet.toInt()}',
-                                        style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w600),
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Checkbox(
+                                          value: _useWallet,
+                                          onChanged: (v) => setState(() => _useWallet = v ?? true),
+                                          activeColor: AppTheme.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Use Wallet Balance (₹${wallet.toStringAsFixed(2)} available)',
+                                          style: const TextStyle(fontSize: 12.5, color: AppTheme.textPrimary, fontWeight: FontWeight.w600),
+                                        ),
                                       ),
                                     ],
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: hasEnough ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      hasEnough ? 'Sufficient Balance' : 'Low Balance',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: hasEnough ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
-                                      ),
-                                    ),
+                                ),
+                                const SizedBox(height: 8),
+                              ],
+                              if (walletUsed > 0) ...[
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text('Wallet Applied:', style: TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
+                                    Text('- ₹${walletUsed.toStringAsFixed(2)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppTheme.success)),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    remainingToPay > 0 ? 'Pay via UPI / Card:' : 'Paid via Wallet:',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                  ),
+                                  Text(
+                                    remainingToPay > 0 ? '₹${remainingToPay.toStringAsFixed(2)}' : '₹0',
+                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.primary),
                                   ),
                                 ],
                               ),
@@ -577,7 +597,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                         style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary, fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        '₹${_totalPrice.toInt()}',
+                        '₹${_totalPrice.toStringAsFixed(2)}',
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,

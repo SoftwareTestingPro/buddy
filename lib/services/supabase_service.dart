@@ -349,6 +349,22 @@ class SupabaseService {
     return false;
   }
 
+  Future<bool> updateMeetupDateTime(String meetupId, DateTime newDateTime) async {
+    if (!isConfigured) return false;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/meetups?id=eq.$meetupId');
+      final response = await http.patch(
+        url,
+        headers: _headers,
+        body: jsonEncode({'date_time': newDateTime.toUtc().toIso8601String()}),
+      );
+      return response.statusCode >= 200 && response.statusCode < 300;
+    } catch (e) {
+      debugPrint('[SupabaseService] Error updating meetup date_time: $e');
+      return false;
+    }
+  }
+
   /// Create and store a notification in Supabase for user1 or user2
   Future<bool> sendNotification(Map<String, dynamic> notificationData) async {
     if (!isConfigured) {

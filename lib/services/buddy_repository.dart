@@ -557,6 +557,8 @@ class BuddyRepository extends ChangeNotifier {
   /// Check all meetups in memory and auto-expire any pending request:
   /// - Normal meetup (> 2 hrs notice): Expires 2 hours prior to scheduled meetup.
   /// - Short-notice / last-minute meetup (<= 2 hrs notice): Companion gets 20 mins from meetup placement to confirm.
+  Future<void> checkAndExpirePendingMeetups() => _checkAndExpirePendingmeetups();
+
   Future<void> _checkAndExpirePendingmeetups() async {
     final now = DateTime.now();
     final toExpire = _meetups.where((b) {
@@ -596,19 +598,21 @@ class BuddyRepository extends ChangeNotifier {
         hourlyRate: old.hourlyRate,
         totalAmount: old.totalAmount,
         meetingLocation: old.meetingLocation,
-        notes: old.notes.isNotEmpty ? '${old.notes} (Time updated by ${old.buddyName})' : 'Time updated by ${old.buddyName}',
+        notes: old.notes,
         status: MeetupStatus.pending,
         startPin: old.startPin,
         endPin: old.endPin,
         startedAt: old.startedAt,
         completedAt: old.completedAt,
         paymentStatus: old.paymentStatus,
-        createdAt: DateTime.now(), // Reset response window timer for client & companion
+        createdAt: old.createdAt,
       );
 
       _meetups[idx] = updated;
       await _saveMeetups();
       notifyListeners();
+
+      await SupabaseService.instance.updateMeetupDateTime(meetupId, newDateTime);
 
       // Notify Client about proposed alternate time
       final formattedTime = '${newDateTime.day}/${newDateTime.month} at ${newDateTime.hour.toString().padLeft(2, '0')}:${newDateTime.minute.toString().padLeft(2, '0')}';
@@ -638,6 +642,12 @@ class BuddyRepository extends ChangeNotifier {
     final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx >= 0) {
       final old = _meetups[idx];
+      if (old.status == MeetupStatus.pending &&
+          newStatus == MeetupStatus.confirmed &&
+          old.autoExpiryDeadline.isBefore(DateTime.now())) {
+        await _checkAndExpirePendingmeetups();
+        return;
+      }
       final isStatusTransition = old.status != newStatus;
 
       String newPaymentStatus = old.paymentStatus;
@@ -672,10 +682,10 @@ class BuddyRepository extends ChangeNotifier {
             penaltyAmount = 0.0;
           } else if (hoursUntilMeetup < 2) {
             // Client late cancellation (< 2 hours): 30% penalty
-            penaltyAmount = (old.totalAmount * 0.30).roundToDouble();
+            penaltyAmount = ((old.totalAmount * 0.30) * 100).roundToDouble() / 100;
           } else {
             // Client early cancellation (> 2 hours): 5% admin/gateway fee
-            penaltyAmount = (old.totalAmount * 0.05).roundToDouble();
+            penaltyAmount = ((old.totalAmount * 0.05) * 100).roundToDouble() / 100;
           }
         }
       } else if (newStatus == MeetupStatus.disputed) {
@@ -795,13 +805,35 @@ class BuddyRepository extends ChangeNotifier {
                 escrowBalance: newEscrow,
               );
             }
+
+            // Credit ₹50 Convenience Compensation to buddy's wallet on last-minute (< 2h) client cancellation
+            if (old.status == MeetupStatus.confirmed && hoursUntilMeetup < 2) {
+              if (_currentUser != null && _currentUser!.id == old.buddyId) {
+                final newBuddyWallet = _currentUser!.walletBalance + 50.0;
+                _currentUser = _currentUser!.copyWith(walletBalance: newBuddyWallet);
+                await _saveUserSession();
+                await SupabaseService.instance.updateProfileStats(
+                  _currentUser!.id,
+                  walletBalance: newBuddyWallet,
+                );
+              } else {
+                final buddyProfile = _buddies.firstWhere(
+                  (b) => b.id == old.buddyId,
+                  orElse: () => UserProfile(id: old.buddyId, fullName: old.buddyName, email: '', phoneNumber: ''),
+                );
+                await SupabaseService.instance.updateProfileStats(
+                  old.buddyId,
+                  walletBalance: buddyProfile.walletBalance + 50.0,
+                );
+              }
+            }
           }
         }
 
         // 2. If meetup Completed: Release Escrow to Buddy (minus 10% platform, 2% gateway, ₹2 UPI, AND any pending penalty debt)
         if (newStatus == MeetupStatus.completed) {
-          final platformFee = (old.totalAmount * 0.10).roundToDouble();
-          final gatewayFee = (old.totalAmount * 0.02).roundToDouble();
+          final platformFee = ((old.totalAmount * 0.10) * 100).roundToDouble() / 100;
+          final gatewayFee = ((old.totalAmount * 0.02) * 100).roundToDouble() / 100;
           const upiFee = 2.0;
 
           // Check if buddy has outstanding penalty debt from past cancellations
@@ -1161,6 +1193,7 @@ class BuddyRepository extends ChangeNotifier {
     await updateMeetupStatus(
       meetupId,
       MeetupStatus.disputed,
+      completedAt: DateTime.now(),
     );
   }
 

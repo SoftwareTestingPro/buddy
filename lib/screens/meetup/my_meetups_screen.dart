@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/meetup.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
+import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
 import '../auth/google_auth_dialog.dart';
 import '../explore/buddy_detail_screen.dart';
@@ -21,8 +22,30 @@ class MyMeetupsScreen extends StatefulWidget {
 class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
   String? _expandedBucket;
   bool _initializedDefaultBucket = false;
+  Timer? _syncTimer;
+  bool _isSyncing = false;
 
   bool get showAppBar => widget.showAppBar;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (!mounted || _isSyncing) return;
+      _isSyncing = true;
+      try {
+        await BuddyRepository.instance.loadRemoteMeetups();
+      } finally {
+        _isSyncing = false;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _syncTimer?.cancel();
+    super.dispose();
+  }
 
   static String _formatMeetupDateTime(DateTime dt, int durationHours) {
     // Explicitly convert UTC or server timestamps to Indian Standard Time (IST, UTC+5:30)
@@ -249,8 +272,17 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               setState(() => suggestedDate = picked);
                             }
                           },
-                          icon: const Icon(Icons.calendar_today_rounded, size: 15),
-                          label: Text('${suggestedDate.day}/${suggestedDate.month}/${suggestedDate.year}'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          ),
+                          icon: const Icon(Icons.calendar_today_rounded, size: 14),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${suggestedDate.day}/${suggestedDate.month}/${suggestedDate.year}',
+                              maxLines: 1,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -265,8 +297,14 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               setState(() => suggestedTime = picked);
                             }
                           },
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          ),
                           icon: const Icon(Icons.schedule_rounded, size: 15),
-                          label: Text(suggestedTime.format(ctx)),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(suggestedTime.format(ctx), maxLines: 1),
+                          ),
                         ),
                       ),
                     ],
@@ -274,43 +312,50 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                 ],
               ),
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Cancel'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    Navigator.of(ctx).pop();
-                    final newDateTime = DateTime(
-                      suggestedDate.year,
-                      suggestedDate.month,
-                      suggestedDate.day,
-                      suggestedTime.hour,
-                      suggestedTime.minute,
-                    );
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        final newDateTime = DateTime(
+                          suggestedDate.year,
+                          suggestedDate.month,
+                          suggestedDate.day,
+                          suggestedTime.hour,
+                          suggestedTime.minute,
+                        );
 
-                    // Update meetup date & send notification to client
-                    await BuddyRepository.instance.rescheduleMeetup(
-                      meetup.id,
-                      newDateTime,
-                      suggestedByUserId: BuddyRepository.instance.currentUser?.id ?? '',
-                    );
+                        // Update meetup date & send notification to client
+                        await BuddyRepository.instance.rescheduleMeetup(
+                          meetup.id,
+                          newDateTime,
+                          suggestedByUserId: BuddyRepository.instance.currentUser?.id ?? '',
+                        );
 
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Alternate time proposed to ${meetup.clientName}!'),
-                          backgroundColor: AppTheme.success,
-                        ),
-                      );
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFD97706),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Text('Send New Time'),
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Alternate time proposed to ${meetup.clientName}!'),
+                              backgroundColor: AppTheme.success,
+                            ),
+                          );
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD97706),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('Send New Time'),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -1084,52 +1129,113 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                     ),
                   ],
 
+                  // Client View: If buddy proposed a new time, allow client to Accept or Decline
+                  if (repo.currentUser != null &&
+                      repo.currentUser!.id == b.clientId &&
+                      b.status == MeetupStatus.pending &&
+                      NotificationService.instance.notifications.any(
+                        (n) => n.meetupId == b.id && n.type == 'meetup_rescheduled',
+                      )) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${b.buddyName} proposed a new time',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () async {
+                                    await BuddyRepository.instance.updateMeetupStatus(
+                                      b.id,
+                                      MeetupStatus.confirmed,
+                                    );
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('New meetup time accepted!'),
+                                          backgroundColor: AppTheme.success,
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppTheme.success,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 9),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  icon: const Icon(Icons.check_rounded, size: 16),
+                                  label: const Text('Accept New Time', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _confirmCancelMeetup(context, b),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.red.shade700,
+                                    side: BorderSide(color: Colors.red.shade300),
+                                    padding: const EdgeInsets.symmetric(vertical: 9),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  icon: const Icon(Icons.close_rounded, size: 16),
+                                  label: const Text('Decline', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   // 4. If the current logged in user is the buddy and status is pending, show Confirm & Decline actions with Expiry Countdown
                   if (repo.currentUser != null && repo.currentUser!.id == b.buddyId && b.status == MeetupStatus.pending) ...[
                     _PendingExpiryCountdown(meetup: b),
-                    SizedBox(
-                      width: double.infinity,
-                      child: _ConfirmAvailabilityButton(
-                        MeetupId: b.id,
-                        onConfirmed: () {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Meetup accepted! Slot confirmed.'),
-                                backgroundColor: AppTheme.success,
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     Row(
                       children: [
+                        Expanded(
+                          child: _ConfirmAvailabilityButton(
+                            MeetupId: b.id,
+                            onConfirmed: () {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Meetup accepted! Slot confirmed.'),
+                                    backgroundColor: AppTheme.success,
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: () => _showSuggestNewTimeDialog(context, b),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFFD97706),
                               side: const BorderSide(color: Color(0xFFF59E0B)),
-                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             icon: const Icon(Icons.edit_calendar_rounded, size: 15),
-                            label: const Text('Suggest Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _DeclineSlotButton(
-                            MeetupId: b.id,
-                            onDeclined: () {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Meetup declined.')),
-                                );
-                              }
-                            },
+                            label: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Suggest Time', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            ),
                           ),
                         ),
                       ],
@@ -1141,17 +1247,125 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                     builder: (context) {
                       final isBuddyOfMeetup = repo.currentUser != null && repo.currentUser!.id == b.buddyId;
                       final isCompleted = b.status == MeetupStatus.completed;
+                      final isExpiredPending = b.status == MeetupStatus.pending &&
+                          b.autoExpiryDeadline.isBefore(DateTime.now());
+
+                      if (isExpiredPending && isBuddyOfMeetup) {
+                        return const SizedBox.shrink();
+                      }
 
                       // Accounting calculations:
                       final grossAmount = b.totalAmount; // Base meetup amount
-                      final platformFee = (grossAmount * 0.10).roundToDouble(); // 10% platform fee
-                      final gatewayFee = (grossAmount * 0.02).roundToDouble(); // 2% payment gateway processing fee
+                      final platformFee = ((grossAmount * 0.10) * 100).roundToDouble() / 100; // 10% platform fee
+                      final gatewayFee = ((grossAmount * 0.02) * 100).roundToDouble() / 100; // 2% payment gateway processing fee
                       const upiFee = 2.0; // Flat ₹2 instant UPI payout gateway fee
                       const handlingFee = 15.0; // ₹15 platform safety & escrow handling fee
 
                       // Net received by User 2 (Companion):
                       // Gross meetup - 10% Platform commission - 2% Payment Gateway Fee - ₹2 UPI payout fee
                       final buddyNetPayout = (grossAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
+
+                      if (b.status == MeetupStatus.disputed) {
+                        final start = b.startedAt;
+                        final end = b.completedAt ?? DateTime.now();
+                        final mins = start != null ? end.difference(start).inMinutes.clamp(0, 9999) : null;
+                        final durationLabel = mins != null
+                            ? (mins >= 60 ? '${mins ~/ 60} hr ${mins % 60} mins' : '$mins mins')
+                            : 'N/A';
+
+                        return Column(
+                          children: [
+                            if (!isBuddyOfMeetup)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppTheme.cardBorderSubtle, width: 1.2),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.receipt_long_rounded, size: 16, color: AppTheme.primary),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Escrow Payment Breakup',
+                                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):', style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                        Text('₹${grossAmount.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text('Escrow Safety & Convenience Fee:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                        Text('₹${handlingFee.toStringAsFixed(2)} (Included)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.success)),
+                                      ],
+                                    ),
+                                    const Divider(height: 14, thickness: 1, color: Color(0xFFE2E8F0)),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Text('Total Amount Paid / Escrowed:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                                        Text('₹${grossAmount.toStringAsFixed(2)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: AppTheme.primary)),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0xFFFCD34D), width: 1.2),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Row(
+                                    children: [
+                                      Icon(Icons.warning_amber_rounded, size: 16, color: Color(0xFFD97706)),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Disputed Meetup — Under Review',
+                                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text('Actual Meetup Duration:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                      Text(durationLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    isBuddyOfMeetup
+                                        ? 'Payout will be disbursed based on the actual meetup duration after review.'
+                                        : 'Refund will be processed based on the actual meetup duration after review.',
+                                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600, height: 1.35),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
@@ -1194,29 +1408,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     ),
                                   ],
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: isCompleted ? const Color(0xFFDCFCE7) : const Color(0xFFE2E8F0),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    isCompleted
-                                        ? 'Settled'
-                                      : (b.status == MeetupStatus.disputed
-                                          ? 'Under Review'
-                                          : (b.status == MeetupStatus.cancelled
-                                              ? (b.cancelledByUserId == b.buddyId
-                                                  ? '100% Refunded'
-                                                  : (b.penaltyAmount > 0 ? 'Cancelled (Penalty ₹${b.penaltyAmount.toInt()})' : '100% Refunded'))
-                                              : 'Held in Escrow')),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: isCompleted ? const Color(0xFF166534) : const Color(0xFF475569),
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
                             const SizedBox(height: 10),
@@ -1241,9 +1432,11 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 6),
-                                      const Text(
-                                        'Payout will be disbursed based on the actual meetup duration after review.',
-                                        style: TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600, height: 1.35),
+                                      Text(
+                                        isBuddyOfMeetup
+                                            ? 'Payout will be disbursed based on the actual meetup duration after review.'
+                                            : 'Refund will be processed based on the actual meetup duration after review.',
+                                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF92400E), fontWeight: FontWeight.w600, height: 1.35),
                                       ),
                                     ],
                                   );
@@ -1254,6 +1447,9 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                 builder: (context) {
                                   final cancelledByBuddy = b.cancelledByUserId == b.buddyId;
                                   final buddyPenalty = cancelledByBuddy ? b.penaltyAmount : 0.0;
+                                  final isLastMinuteByClient = !cancelledByBuddy &&
+                                      b.dateTime.difference(b.cancelledAt ?? DateTime.now()).inHours < 2;
+                                  final compensation = isLastMinuteByClient ? 50.0 : 0.0;
 
                                   return Column(
                                     children: [
@@ -1270,7 +1466,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         children: [
                                           const Text('Penalty Charged:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
                                           Text(
-                                            buddyPenalty > 0 ? '- ₹${buddyPenalty.toInt()}' : '₹0',
+                                            buddyPenalty > 0 ? '- ₹${buddyPenalty.toStringAsFixed(2)}' : '₹0',
                                             style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w600,
@@ -1279,17 +1475,32 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           ),
                                         ],
                                       ),
+                                      if (compensation > 0) ...[
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text('Convenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
+                                            Text('+ ₹${compensation.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
+                                          ],
+                                        ),
+                                      ],
                                       const Divider(height: 14, thickness: 1, color: Color(0xFFE2E8F0)),
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          const Text('Net Deduction Amount:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
                                           Text(
-                                            '₹${buddyPenalty.toInt()}',
+                                            compensation > 0 ? 'Net Earnings:' : 'Net Deduction Amount:',
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                          ),
+                                          Text(
+                                            compensation > 0 ? '₹${compensation.toStringAsFixed(2)}' : '₹${buddyPenalty.toStringAsFixed(2)}',
                                             style: TextStyle(
                                               fontSize: 14,
                                               fontWeight: FontWeight.w900,
-                                              color: buddyPenalty > 0 ? const Color(0xFFDC2626) : AppTheme.textSecondary,
+                                              color: compensation > 0
+                                                  ? const Color(0xFF16A34A)
+                                                  : (buddyPenalty > 0 ? const Color(0xFFDC2626) : AppTheme.textSecondary),
                                             ),
                                           ),
                                         ],
@@ -1314,7 +1525,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Text('Total Amount Paid:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-                                          Text('₹${grossAmount.toInt()}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                                          Text('₹${grossAmount.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -1323,22 +1534,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         children: [
                                           const Text('Cancellation Charges:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
                                           Text(
-                                            clientPenalty > 0 ? '- ₹${clientPenalty.toInt()}' : '₹0',
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: clientPenalty > 0 ? const Color(0xFFDC2626) : AppTheme.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text('Penalty Amount:', style: TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
-                                          Text(
-                                            clientPenalty > 0 ? '- ₹${clientPenalty.toInt()}' : '₹0',
+                                            clientPenalty > 0 ? '- ₹${clientPenalty.toStringAsFixed(2)}' : '₹0',
                                             style: TextStyle(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.w600,
@@ -1353,7 +1549,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                           children: [
                                             const Text('Convenience Compensation:', style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), fontWeight: FontWeight.w600)),
-                                            Text('+ ₹${compensation.toInt()}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
+                                            Text('+ ₹${compensation.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
                                           ],
                                         ),
                                       ],
@@ -1363,7 +1559,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         children: [
                                           const Text('Amount Refunded to You:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A))),
                                           Text(
-                                            '₹${totalRefunded.toInt()}',
+                                            '₹${totalRefunded.toStringAsFixed(2)}',
                                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF16A34A)),
                                           ),
                                         ],
@@ -1381,7 +1577,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                   style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                                 ),
                                 Text(
-                                  '₹${grossAmount.toInt()}',
+                                  '₹${grossAmount.toStringAsFixed(2)}',
                                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
                                 ),
                               ],
@@ -1396,7 +1592,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
                                   ),
                                   Text(
-                                    '- ₹${platformFee.toInt()}',
+                                    '- ₹${platformFee.toStringAsFixed(2)}',
                                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
                                   ),
                                 ],
@@ -1410,7 +1606,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
                                   ),
                                   Text(
-                                    '- ₹${gatewayFee.toInt()}',
+                                    '- ₹${gatewayFee.toStringAsFixed(2)}',
                                     style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
                                   ),
                                 ],
@@ -1519,7 +1715,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                                   ),
                                   Text(
-                                    '₹${grossAmount.toInt()}',
+                                    '₹${grossAmount.toStringAsFixed(2)}',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w900,
@@ -1575,7 +1771,10 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                             ),
                             const SizedBox(width: 8),
                           ],
-                          if (b.status != MeetupStatus.cancelled && b.status != MeetupStatus.completed && b.status != MeetupStatus.disputed)
+                          if (b.status != MeetupStatus.cancelled &&
+                              b.status != MeetupStatus.completed &&
+                              b.status != MeetupStatus.disputed &&
+                              !(b.status == MeetupStatus.pending && b.autoExpiryDeadline.isBefore(DateTime.now())))
                             TextButton.icon(
                               onPressed: () => _confirmCancelMeetup(context, b),
                               style: TextButton.styleFrom(
@@ -1587,20 +1786,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               icon: const Icon(Icons.cancel_outlined, size: 15),
                               label: const Text('Cancel meetup', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                             ),
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Contact support / SOS for help with this meetup.')),
-                              );
-                            },
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text('Help & SOS', style: TextStyle(fontSize: 12)),
-                          ),
                         ],
                       ),
                     ],
@@ -1684,114 +1869,6 @@ class _ConfirmAvailabilityButtonState extends State<_ConfirmAvailabilityButton> 
   }
 }
 
-class _DeclineSlotButton extends StatefulWidget {
-  final String MeetupId;
-  final VoidCallback onDeclined;
-
-  const _DeclineSlotButton({
-    required this.MeetupId,
-    required this.onDeclined,
-  });
-
-  @override
-  State<_DeclineSlotButton> createState() => _DeclineSlotButtonState();
-}
-
-class _DeclineSlotButtonState extends State<_DeclineSlotButton> {
-  bool _isLoading = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: _isLoading
-          ? null
-          : () async {
-              final reasonController = TextEditingController();
-              String? reasonError;
-              final reason = await showDialog<String?>(
-                context: context,
-                builder: (ctx) => StatefulBuilder(
-                  builder: (ctx, setDialogState) => AlertDialog(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    title: const Text('Decline Meetup Request?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Cancellation Reason *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF1E293B))),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: reasonController,
-                          maxLines: 2,
-                          textCapitalization: TextCapitalization.sentences,
-                          onChanged: (_) {
-                            if (reasonError != null) {
-                              setDialogState(() => reasonError = null);
-                            }
-                          },
-                          decoration: InputDecoration(
-                            hintText: 'Please enter why you are declining...',
-                            hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                            errorText: reasonError,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                        ),
-                      ],
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(null),
-                        child: const Text('Keep Request', style: TextStyle(fontWeight: FontWeight.w600)),
-                      ),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red.shade700,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: () {
-                          final text = reasonController.text.trim();
-                          if (text.isEmpty) {
-                            setDialogState(() => reasonError = 'Cancellation reason is required');
-                            return;
-                          }
-                          Navigator.of(ctx).pop(text);
-                        },
-                        child: const Text('Confirm Decline', style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-              if (reason == null || reason.isEmpty || !mounted) return;
-
-              setState(() => _isLoading = true);
-              await BuddyRepository.instance.updateMeetupStatus(
-                widget.MeetupId,
-                MeetupStatus.cancelled,
-                cancelledByUserId: BuddyRepository.instance.currentUser?.id,
-                cancellationReason: reason,
-              );
-              widget.onDeclined();
-            },
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.red.shade700,
-        side: BorderSide(color: Colors.red.shade300),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-      ),
-      icon: _isLoading
-          ? SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.red.shade700),
-            )
-          : const Icon(Icons.close_rounded, size: 16),
-      label: const Text('Decline Slot', style: TextStyle(fontSize: 12.5)),
-    );
-  }
-}
-
 class _PendingExpiryCountdown extends StatefulWidget {
   final Meetup meetup;
   const _PendingExpiryCountdown({required this.meetup});
@@ -1802,12 +1879,21 @@ class _PendingExpiryCountdown extends StatefulWidget {
 
 class _PendingExpiryCountdownState extends State<_PendingExpiryCountdown> {
   Timer? _timer;
+  bool _expiredTriggered = false;
 
   @override
   void initState() {
     super.initState();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      final remaining = widget.meetup.autoExpiryDeadline.difference(DateTime.now());
+      if (remaining.isNegative && !_expiredTriggered) {
+        _expiredTriggered = true;
+        _timer?.cancel();
+        BuddyRepository.instance.checkAndExpirePendingMeetups();
+      } else {
+        setState(() {});
+      }
     });
   }
 

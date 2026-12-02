@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'config/app_config.dart';
 import 'screens/auth/google_login_screen.dart';
+import 'screens/auth/onboarding_screen.dart';
 import 'screens/auth/profile_setup_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'services/buddy_repository.dart';
@@ -45,8 +47,36 @@ class BuddyApp extends StatelessWidget {
 
 /// Authentication Gateway:
 /// Enforces mandatory Google Sign-In as the very first screen for new or logged-out users.
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool? _hasSeenOnboarding;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOnboardingFlag();
+  }
+
+  Future<void> _loadOnboardingFlag() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() => _hasSeenOnboarding = prefs.getBool('has_seen_onboarding') ?? false);
+    }
+  }
+
+  Future<void> _completeOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('has_seen_onboarding', true);
+    if (mounted) {
+      setState(() => _hasSeenOnboarding = true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +86,12 @@ class AuthGate extends StatelessWidget {
       listenable: repo,
       builder: (context, _) {
         if (!repo.isAuthenticated) {
+          if (_hasSeenOnboarding == null) {
+            return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          }
+          if (!_hasSeenOnboarding!) {
+            return OnboardingScreen(onComplete: _completeOnboarding);
+          }
           return const GoogleLoginScreen();
         }
 

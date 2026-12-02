@@ -92,7 +92,7 @@ class BuddyRepository extends ChangeNotifier {
       }
     });
 
-    if (kIsWeb) {
+    if (kIsWeb && _currentUser == null) {
       _googleSignIn.signInSilently();
     }
   }

@@ -16,6 +16,12 @@ class GoogleLoginScreen extends StatefulWidget {
 class _GoogleLoginScreenState extends State<GoogleLoginScreen> {
   bool _isLoading = false;
 
+  @override
+  void initState() {
+    super.initState();
+    BuddyRepository.instance.triggerWebOneTapIfNeeded();
+  }
+
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
 

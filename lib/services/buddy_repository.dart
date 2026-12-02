@@ -92,6 +92,10 @@ class BuddyRepository extends ChangeNotifier {
       }
     });
 
+    // One Tap is triggered from GoogleLoginScreen so it does not overlap OnboardingScreen
+  }
+
+  void triggerWebOneTapIfNeeded() {
     if (kIsWeb && _currentUser == null) {
       _googleSignIn.signInSilently();
     }

@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
@@ -59,178 +58,128 @@ class _GoogleLoginScreenState extends State<GoogleLoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned(
-            top: -100,
-            right: -100,
-            child: Container(
-              width: 360,
-              height: 360,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppTheme.primary.withValues(alpha: 0.18),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: -80,
-            left: -80,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: AppTheme.secondary.withValues(alpha: 0.22),
-              ),
-            ),
-          ),
-          Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF131B2E).withValues(alpha: 0.95),
-                    borderRadius: BorderRadius.circular(32),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        blurRadius: 40,
-                        offset: const Offset(0, 16),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 96,
+                      height: 96,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFFF1F2),
+                        shape: BoxShape.circle,
                       ),
-                    ],
+                      child: const Icon(Icons.handshake_rounded, color: AppTheme.primary, size: 46),
+                    ),
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            gradient: AppTheme.primaryGradient,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppTheme.primary.withValues(alpha: 0.45),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
+                  const SizedBox(height: 24),
+                  const Text(
+                    'Welcome to Buddy',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF0F172A),
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.8,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Discover trusted local companions for meetups or earn as a Buddy on your own schedule.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 14.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.cardBorderSubtle, width: 1.2),
+                    ),
+                    child: const Column(
+                      children: [
+                        _FeatureRow(
+                          icon: Icons.verified_user_rounded,
+                          color: Color(0xFF4F46E5),
+                          text: 'PIN-verified meetups & escrow protection',
+                        ),
+                        SizedBox(height: 12),
+                        _FeatureRow(
+                          icon: Icons.chat_bubble_rounded,
+                          color: AppTheme.primary,
+                          text: 'In-app meetup chat — no phone number sharing',
+                        ),
+                        SizedBox(height: 12),
+                        _FeatureRow(
+                          icon: Icons.currency_rupee_rounded,
+                          color: Color(0xFF16A34A),
+                          text: 'Earn as a Buddy with instant UPI payouts',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _handleGoogleSignIn,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF1F2937),
+                      elevation: 0,
+                      side: BorderSide(color: AppTheme.cardBorder, width: 1.4),
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2.4),
+                          )
+                        : const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.g_mobiledata_rounded, color: Color(0xFFEA4335), size: 30),
+                              SizedBox(width: 8),
+                              Text(
+                                'Continue with Google',
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                  letterSpacing: -0.2,
+                                ),
                               ),
                             ],
                           ),
-                          child: const Icon(Icons.people_alt_rounded, color: Colors.white, size: 38),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Welcome to Buddy',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.8,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'India\'s Premier Companionship & Escrow Platform. Sign in with your Google account to explore verified profiles.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF94A3B8),
-                          fontSize: 13.5,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                        ),
-                        child: const Column(
-                          children: [
-                            _FeatureRow(icon: Icons.verified_user_rounded, text: 'Mandatory Real Google Identity Verification'),
-                            SizedBox(height: 10),
-                            _FeatureRow(icon: Icons.shield_rounded, text: 'Zero Phone Number Sharing until Meetup'),
-                            SizedBox(height: 10),
-                            _FeatureRow(icon: Icons.favorite_rounded, text: '100% Public & Safe Hangout Meetups'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-
-                      // Google Sign-In Action (ABKM Pattern)
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              blurRadius: 18,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: ElevatedButton(
-                          onPressed: _isLoading ? null : _handleGoogleSignIn,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF1F2937),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          ),
-                          child: _isLoading
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(color: AppTheme.primary, strokeWidth: 2.4),
-                                )
-                              : const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.g_mobiledata_rounded, color: Color(0xFFEA4335), size: 32),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Continue with Google',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
-                                        color: Color(0xFF1E293B),
-                                        letterSpacing: -0.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'By continuing, you acknowledge that Google authentication is mandatory to maintain trust & accountability across the Buddy network.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF64748B),
-                          fontSize: 11,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
                   ),
-                ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'By continuing, you agree to sign in with your Google account for verified access across Buddy.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 11.5,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -238,22 +187,23 @@ class _GoogleLoginScreenState extends State<GoogleLoginScreen> {
 
 class _FeatureRow extends StatelessWidget {
   final IconData icon;
+  final Color color;
   final String text;
 
-  const _FeatureRow({required this.icon, required this.text});
+  const _FeatureRow({required this.icon, required this.color, required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: AppTheme.primary, size: 16),
-        const SizedBox(width: 10),
+        Icon(icon, color: color, size: 19),
+        const SizedBox(width: 12),
         Expanded(
           child: Text(
             text,
             style: const TextStyle(
-              color: Color(0xFFE2E8F0),
-              fontSize: 12.5,
+              color: Color(0xFF1E293B),
+              fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
           ),

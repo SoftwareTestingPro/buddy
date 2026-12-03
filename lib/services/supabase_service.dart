@@ -601,6 +601,28 @@ class SupabaseService {
     return [];
   }
 
+  /// Fetch all reviews submitted by a specific reviewer
+  Future<List<Map<String, dynamic>>> fetchReviewsByReviewer(String reviewerId) async {
+    if (!isConfigured) return [];
+
+    try {
+      final url = Uri.parse(
+        '${AppConfig.supabaseUrl}/rest/v1/reviews?reviewer_id=eq.$reviewerId&select=*&order=created_at.desc',
+      );
+      final response = await http.get(url, headers: _headers);
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+        return data.cast<Map<String, dynamic>>();
+      } else {
+        debugPrint('[SupabaseService] fetchReviewsByReviewer failed (${response.statusCode}): ${response.body}');
+      }
+    } catch (e) {
+      debugPrint('[SupabaseService] Error fetching reviews by reviewer: $e');
+    }
+    return [];
+  }
+
   /// Fetch user wishlist buddy IDs from Supabase
   Future<List<String>> fetchUserWishlist(String userId) async {
     if (!isConfigured) return [];

@@ -177,6 +177,7 @@ class BuddyRepository extends ChangeNotifier {
     if (_currentUser != null) {
       loadRemoteMeetups();
       loadRemoteWishlist();
+      loadMySubmittedReviews();
     }
 
     _setLoading(false);
@@ -419,6 +420,7 @@ class BuddyRepository extends ChangeNotifier {
       await loadRemoteBuddies();
       await loadRemoteMeetups();
       await loadRemoteWishlist();
+      loadMySubmittedReviews();
       _setLoading(false);
       notifyListeners();
       return _currentUser;
@@ -459,6 +461,7 @@ class BuddyRepository extends ChangeNotifier {
 
     await _saveUserSession();
     await loadRemoteWishlist();
+      loadMySubmittedReviews();
     _setLoading(false);
     return _currentUser!;
   }
@@ -1295,6 +1298,26 @@ class BuddyRepository extends ChangeNotifier {
   /// Get all reviews for a specific user
   List<Review> getReviewsForUser(String userId) {
     return _reviews.where((r) => r.targetUserId == userId).toList();
+  }
+
+  /// Fetch reviews submitted by the current user from Supabase so hasReviewedMeetup is accurate
+  Future<void> loadMySubmittedReviews() async {
+    if (_currentUser == null) return;
+    try {
+      final remoteList = await SupabaseService.instance.fetchReviewsByReviewer(_currentUser!.id);
+      for (final row in remoteList) {
+        final r = Review.fromJson(row);
+        final existingIdx = _reviews.indexWhere((item) => item.id == r.id);
+        if (existingIdx >= 0) {
+          _reviews[existingIdx] = r;
+        } else {
+          _reviews.insert(0, r);
+        }
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading submitted reviews: $e');
+    }
   }
 
   /// Fetch reviews from Supabase for a specific profile

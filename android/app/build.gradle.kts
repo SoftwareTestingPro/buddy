@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.futurelab.buddy.buddy"
+    namespace = "com.futurelab.buddy"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 

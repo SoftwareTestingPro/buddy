@@ -21,4 +21,13 @@ class AppConfig {
   static String get googleClientSecret => dotenv.env['GOOGLE_CLIENT_SECRET'] ?? '';
 
   static bool get isMockFallback => (dotenv.env['ENABLE_MOCK_FALLBACK'] ?? 'false') == 'true';
+
+  // Firebase Web Push (FCM)
+  static String get firebaseWebApiKey => dotenv.env['FIREBASE_WEB_API_KEY'] ?? '';
+  static String get firebaseWebAuthDomain => dotenv.env['FIREBASE_WEB_AUTH_DOMAIN'] ?? '';
+  static String get firebaseWebProjectId => dotenv.env['FIREBASE_WEB_PROJECT_ID'] ?? '';
+  static String get firebaseWebStorageBucket => dotenv.env['FIREBASE_WEB_STORAGE_BUCKET'] ?? '';
+  static String get firebaseWebMessagingSenderId => dotenv.env['FIREBASE_WEB_MESSAGING_SENDER_ID'] ?? '';
+  static String get firebaseWebAppId => dotenv.env['FIREBASE_WEB_APP_ID'] ?? '';
+  static String get firebaseWebVapidKey => dotenv.env['FIREBASE_WEB_VAPID_KEY'] ?? '';
 }

@@ -31,12 +31,30 @@ class PushNotificationService {
     importance: Importance.high,
   );
 
+  static FirebaseOptions get _webFirebaseOptions => FirebaseOptions(
+        apiKey: AppConfig.firebaseWebApiKey,
+        authDomain: AppConfig.firebaseWebAuthDomain,
+        projectId: AppConfig.firebaseWebProjectId,
+        storageBucket: AppConfig.firebaseWebStorageBucket,
+        messagingSenderId: AppConfig.firebaseWebMessagingSenderId,
+        appId: AppConfig.firebaseWebAppId,
+      );
+
   /// Initialize Firebase & local notifications. Safe to call even if Firebase
   /// config files are not yet added (logs and returns gracefully).
   Future<void> initialize() async {
     if (_initialized) return;
     try {
-      await Firebase.initializeApp();
+      if (kIsWeb) {
+        if (AppConfig.firebaseWebApiKey.isEmpty ||
+            AppConfig.firebaseWebAppId.isEmpty) {
+          debugPrint('PushNotificationService: Web Firebase config missing in .env');
+          return;
+        }
+        await Firebase.initializeApp(options: _webFirebaseOptions);
+      } else {
+        await Firebase.initializeApp();
+      }
     } catch (e) {
       debugPrint('PushNotificationService: Firebase.initializeApp skipped: $e');
       return;
@@ -107,7 +125,7 @@ class PushNotificationService {
       }
 
       final token = await messaging.getToken(
-        vapidKey: kIsWeb ? webVapidKey : null,
+        vapidKey: kIsWeb ? (webVapidKey ?? AppConfig.firebaseWebVapidKey) : null,
       );
       if (token != null && token.isNotEmpty) {
         await _saveTokenToSupabase(userId, token);

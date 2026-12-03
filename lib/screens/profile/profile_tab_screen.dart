@@ -524,7 +524,7 @@ class ProfileTabScreen extends StatelessWidget {
                         _buildMenuItem(
                           icon: Icons.storefront_outlined,
                           iconColor: const Color(0xFF0EA5E9),
-                          title: 'Offer Meetups & Earn (List Your Profile)',
+                          title: 'Offer Meetups & Earn',
                           subtitle: isAuth && user.isBuddy ? 'Active Buddy Listing (₹${user.hourlyRate.toInt()}/hr)' : 'Offer companionship & earn income',
                           onTap: () {
                             if (!isAuth) {

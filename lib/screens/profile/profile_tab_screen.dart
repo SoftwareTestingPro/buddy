@@ -56,7 +56,7 @@ class ProfileTabScreen extends StatelessWidget {
               children: [
                 Icon(Icons.email_outlined, size: 18, color: AppTheme.primary),
                 SizedBox(width: 10),
-                Text('support@buddy.in', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                Text('support@futurelab.co.in', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               ],
             ),
             SizedBox(height: 10),

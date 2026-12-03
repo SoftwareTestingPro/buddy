@@ -1813,9 +1813,14 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                       );
                     },
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                       if (b.status == MeetupStatus.confirmed ||
                           b.status == MeetupStatus.inProgress ||
                           b.status == MeetupStatus.completed)
@@ -1851,8 +1856,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                         )
                       else
                         const SizedBox.shrink(),
-                      Row(
-                        children: [
                           // If session is completed, show Rate & Review button for both User1 and User2
                           if (b.status == MeetupStatus.completed) ...[
                             Builder(
@@ -1921,6 +1924,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               b.status != MeetupStatus.disputed &&
                               b.status != MeetupStatus.noShow &&
                               b.status != MeetupStatus.expired &&
+                              b.status != MeetupStatus.inProgress &&
                               !(b.status == MeetupStatus.pending && b.autoExpiryDeadline.isBefore(DateTime.now())))
                             ElevatedButton(
                               onPressed: () => _confirmCancelMeetup(context, b),
@@ -1934,9 +1938,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               ),
                               child: const Text('Cancel meetup', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                             ),
-                        ],
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),

@@ -466,8 +466,8 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               ],
             ),
             const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
+            SizedBox(
+              width: double.infinity,
               child: ElevatedButton.icon(
                   onPressed: () => _handleClientDispute(context),
                   style: ElevatedButton.styleFrom(

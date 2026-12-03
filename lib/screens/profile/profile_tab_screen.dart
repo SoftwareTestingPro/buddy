@@ -151,7 +151,7 @@ class ProfileTabScreen extends StatelessWidget {
           body: SingleChildScrollView(
             controller: scrollController,
             padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+              horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20,
               vertical: 20,
             ),
             child: Center(
@@ -322,7 +322,7 @@ class ProfileTabScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '₹${user.walletBalance.toInt()}',
+                                        '₹${user.walletBalance.toStringAsFixed(2)}',
                                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Colors.white),
                                       ),
                                     ],
@@ -340,7 +340,7 @@ class ProfileTabScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '₹${user.escrowBalance.toInt()}',
+                                        '₹${user.escrowBalance.toStringAsFixed(2)}',
                                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: Color(0xFFFBBF24)),
                                       ),
                                     ],
@@ -524,7 +524,7 @@ class ProfileTabScreen extends StatelessWidget {
                         _buildMenuItem(
                           icon: Icons.storefront_outlined,
                           iconColor: const Color(0xFF0EA5E9),
-                          title: 'Earn as a Buddy (List Your Profile)',
+                          title: 'Offer Meetups & Earn (List Your Profile)',
                           subtitle: isAuth && user.isBuddy ? 'Active Buddy Listing (₹${user.hourlyRate.toInt()}/hr)' : 'Offer companionship & earn income',
                           onTap: () {
                             if (!isAuth) {

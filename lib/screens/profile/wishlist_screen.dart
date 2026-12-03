@@ -35,7 +35,7 @@ class WishlistScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
+                      padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20, vertical: 20),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFEE2E2),
                         shape: BoxShape.circle,
@@ -73,7 +73,7 @@ class WishlistScreen extends StatelessWidget {
           }
 
           return ListView.builder(
-            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
+            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20, vertical: 20),
             itemCount: wishlisted.length,
             itemBuilder: (context, index) {
               final buddy = wishlisted[index];

@@ -110,7 +110,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Earn as a Buddy'),
+        title: const Text('Offer Meetups & Earn'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.of(context).pop(),
@@ -164,7 +164,7 @@ class _BecomeABuddyScreenState extends State<BecomeABuddyScreen> {
 
           return SingleChildScrollView(
             controller: _scrollController,
-            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
+            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20, vertical: 20),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),

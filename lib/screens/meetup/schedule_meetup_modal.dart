@@ -266,7 +266,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Schedule with ${widget.buddy.fullName}',
+                            'Meetup with ${widget.buddy.fullName}',
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

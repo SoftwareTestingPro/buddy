@@ -84,7 +84,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       builder: (context) {
         return SafeArea(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20, vertical: 20),
+            padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20, vertical: 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,7 +248,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     final isSetup = widget.isInitialSetup;
     return Scaffold(
       appBar: AppBar(
-        title: Text(isSetup ? 'Complete Your Profile' : 'Edit Profile & Settings'),
+        title: Text(isSetup ? 'Complete Your Profile' : 'Edit Profile'),
         automaticallyImplyLeading: !isSetup,
       ),
       body: SingleChildScrollView(
@@ -261,31 +261,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary.withOpacity(0.06),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.primary.withOpacity(0.2)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.shield_rounded, color: AppTheme.primary, size: 28),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Your phone number is kept confidential and only shared with verified buddies once a meetup is confirmed.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: AppTheme.textPrimary,
-                              height: 1.35,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
                   // Mandatory Profile Picture Section
                   Center(
                     child: Column(
@@ -550,6 +525,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       hintText: '9876543210',
                       prefixText: '+91 ',
                       prefixIcon: Icon(Icons.phone_android_rounded),
+                      helperText: 'Your mobile number is kept private and is never shared with anyone.',
+                      helperMaxLines: 2,
                     ),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return 'Please enter mobile number';

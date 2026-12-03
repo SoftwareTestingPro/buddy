@@ -313,7 +313,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: Colors.white,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
               ),
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+              padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 600 ? 14 : 24, 16, MediaQuery.sizeOf(context).width < 600 ? 14 : 24, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -1085,7 +1085,7 @@ class _HomeScreenState extends State<HomeScreen> {
             controller: _exploreScrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
+              horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20,
               vertical: 16,
             ),
             child: Center(

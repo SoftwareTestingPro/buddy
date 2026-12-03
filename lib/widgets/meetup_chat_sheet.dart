@@ -237,7 +237,7 @@ class _MeetupChatSheetState extends State<MeetupChatSheet> {
                         )
                       : ListView.builder(
                           controller: _scrollController,
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(10),
                           itemCount: _messages.length,
                           itemBuilder: (context, idx) {
                             final m = _messages[idx];

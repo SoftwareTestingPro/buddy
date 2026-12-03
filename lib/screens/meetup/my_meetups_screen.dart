@@ -411,7 +411,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
     } else {
       // User 1 (Client) Cancellation
       if (meetup.status == MeetupStatus.pending) {
-        currentChargesSummary = 'Current Deduction: ₹0 (100% Full Refund of ₹${meetup.totalAmount.toInt()})';
+        currentChargesSummary = 'Current Deduction: ₹0 (100% Full Refund of ₹${meetup.totalAmount.toStringAsFixed(2)})';
         policyRules =
             '• Pending Requests: 100% full refund credited immediately.\n'
             '• Confirmed (> 2 hours prior): 95% refund (5% gateway/admin fee).\n'
@@ -419,19 +419,19 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
       } else if (hoursUntil < 2) {
         final penalty = (meetup.totalAmount * 0.30).roundToDouble();
         final refund = (meetup.totalAmount - penalty).clamp(0.0, double.infinity);
-        currentChargesSummary = '⚠️ Late Fee (30%): -₹${penalty.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
+        currentChargesSummary = '⚠️ Late Fee (30%): -₹${penalty.toStringAsFixed(2)} • Refund to Wallet: ₹${refund.toStringAsFixed(2)}';
         policyRules =
             '• Cancelling within 2 hours of the scheduled meetup.\n'
             '• 30% late fee applies to compensate your companion for holding their schedule.\n'
-            '• 70% (₹${refund.toInt()}) will be refunded to your wallet immediately.';
+            '• 70% (₹${refund.toStringAsFixed(2)}) will be refunded to your wallet immediately.';
       } else {
         final fee = (meetup.totalAmount * 0.05).roundToDouble();
         final refund = (meetup.totalAmount - fee).clamp(0.0, double.infinity);
-        currentChargesSummary = 'Processing Fee (5%): -₹${fee.toInt()} • Refund to Wallet: ₹${refund.toInt()}';
+        currentChargesSummary = 'Processing Fee (5%): -₹${fee.toStringAsFixed(2)} • Refund to Wallet: ₹${refund.toStringAsFixed(2)}';
         policyRules =
             '• Cancelling more than 2 hours prior.\n'
             '• Standard 5% payment gateway processing fee applies.\n'
-            '• 95% (₹${refund.toInt()}) will be refunded to your wallet immediately.';
+            '• 95% (₹${refund.toStringAsFixed(2)}) will be refunded to your wallet immediately.';
       }
     }
 
@@ -703,8 +703,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 20,
-              vertical: 16,
+              horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 20,
+              vertical: 12,
             ),
             itemCount: activeBuckets.length,
             itemBuilder: (context, bucketIdx) {
@@ -729,8 +729,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                         _expandedBucket = expanded ? bucketName : null;
                       });
                     },
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                    childrenPadding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
                     title: Row(
                       children: [
                         Text(
@@ -763,8 +763,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                     ),
                     children: bucketMeetups.map((b) {
                       return Container(
-              margin: const EdgeInsets.only(bottom: 14),
-              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
@@ -1080,62 +1080,63 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                   // 2. Start PIN Display for the Client when Confirmed
                   if (repo.currentUser != null && repo.currentUser!.id == b.clientId && b.status == MeetupStatus.confirmed) ...[
                     Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 10),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF0FDF4),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: const Color(0xFFBBF7D0)),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFDCFCE7),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.key_rounded, size: 20, color: Color(0xFF15803D)),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const FittedBox(
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFDCFCE7),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.key_rounded, size: 18, color: Color(0xFF15803D)),
+                              ),
+                              const SizedBox(width: 10),
+                              const Expanded(
+                                child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerLeft,
                                   child: Text(
                                     'Your Start Meetup PIN',
                                     maxLines: 1,
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF166534)),
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: Color(0xFF166534)),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                const Text(
-                                  'Share this code in person when you meet your buddy to begin the meetup clock.',
-                                  style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF86EFAC), width: 1.5),
-                            ),
-                            child: Text(
-                              b.startPin.trim().isNotEmpty ? b.startPin.trim() : '••••',
-                              style: const TextStyle(
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.w900,
-                                fontSize: 18,
-                                letterSpacing: 2,
-                                color: Color(0xFF166534),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFF86EFAC), width: 1.5),
+                                ),
+                                child: Text(
+                                  b.startPin.trim().isNotEmpty ? b.startPin.trim() : '••••',
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 17,
+                                    letterSpacing: 2,
+                                    color: Color(0xFF166534),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Share this code in person when you meet your buddy to begin the meetup clock.',
+                            style: TextStyle(fontSize: 11.5, color: Color(0xFF15803D), height: 1.35),
                           ),
                         ],
                       ),
@@ -1319,7 +1320,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                       const handlingFee = 15.0; // ₹15 platform safety & escrow handling fee
 
                       // Net received by User 2 (Companion):
-                      // Gross meetup - 10% Platform commission - 2% Payment Gateway Fee - ₹2 UPI payout fee
+                      // Gross meetup - 10% Platform commission - 2% Payment Gateway Fee - ₹2.00 UPI payout fee
                       final buddyNetPayout = (grossAmount - platformFee - gatewayFee - upiFee).clamp(0.0, double.infinity);
 
                       if (b.status == MeetupStatus.disputed) {
@@ -1358,7 +1359,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text('Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):', style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
+                                        Text('Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toStringAsFixed(2)}/hr):', style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary)),
                                         Text('₹${grossAmount.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                                       ],
                                     ),
@@ -1650,7 +1651,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toInt()}/hr):',
+                                  'Base Meetup (${b.durationHours} hrs × ₹${b.hourlyRate.toStringAsFixed(2)}/hr):',
                                   style: const TextStyle(fontSize: 11.5, color: AppTheme.textSecondary),
                                 ),
                                 Text(
@@ -1697,7 +1698,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
                                   ),
                                   Text(
-                                    '- ₹2',
+                                    '- ₹2.00',
                                     style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFFEF4444)),
                                   ),
                                 ],
@@ -1718,7 +1719,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                       ],
                                     ),
                                     Text(
-                                      '- ₹${b.penaltyRecovered.toInt()}',
+                                      '- ₹${b.penaltyRecovered.toStringAsFixed(2)}',
                                       style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
                                     ),
                                   ],
@@ -1733,7 +1734,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         style: TextStyle(fontSize: 10.5, color: Color(0xFFDC2626)),
                                       ),
                                       Text(
-                                        '₹${repo.currentUser!.penaltyDebt.toInt()}',
+                                        '₹${repo.currentUser!.penaltyDebt.toStringAsFixed(2)}',
                                         style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
                                       ),
                                     ],
@@ -1759,7 +1760,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     ],
                                   ),
                                   Text(
-                                    '₹${(buddyNetPayout - b.penaltyRecovered).clamp(0.0, double.infinity).toInt()}',
+                                    '₹${(buddyNetPayout - b.penaltyRecovered).clamp(0.0, double.infinity).toStringAsFixed(2)}',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w900,

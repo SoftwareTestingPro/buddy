@@ -283,7 +283,7 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
                 constraints: const BoxConstraints(maxWidth: 960),
                 child: Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
+                    horizontal: MediaQuery.sizeOf(context).width < 600 ? 8 : 24,
                     vertical: 20,
                   ),
                   child: Column(

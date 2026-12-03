@@ -1,5 +1,5 @@
 # Buddy — App Training & End-to-End Flow Guide
-
+ 
 ## 1. App Purpose & Concept
 **Buddy** is a platonic social meetup and companionship platform across India.
 - **For Clients**: Find trusted local companions ("Buddies") for coffee, movies, city walks, shopping, gaming, fitness, or events in **verified public venues**.

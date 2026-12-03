@@ -181,94 +181,6 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
     );
   }
 
-  Future<void> _handleClientDispute(BuildContext context) async {
-    final reasonController = TextEditingController();
-    String? reasonError;
-
-    final reason = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.report_problem_rounded, color: Colors.red, size: 22),
-              SizedBox(width: 8),
-              Text('Companion Left Early?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'If your companion left without completing the full booked time or disappeared, reporting it immediately halts the meetup and freezes payment release pending review.',
-                style: TextStyle(fontSize: 13, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              const Text('Reason / Comment *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: reasonController,
-                maxLines: 2,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) {
-                  if (reasonError != null) {
-                    setDialogState(() => reasonError = null);
-                  }
-                },
-                decoration: InputDecoration(
-                  hintText: 'Describe what happened...',
-                  hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                  errorText: reasonError,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onPressed: () {
-                final text = reasonController.text.trim();
-                if (text.isEmpty) {
-                  setDialogState(() => reasonError = 'Please enter a reason');
-                  return;
-                }
-                Navigator.of(ctx).pop(text);
-              },
-              child: const Text('Halt & Dispute Meetup'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (reason != null && reason.isNotEmpty) {
-      await BuddyRepository.instance.disputeSession(
-        widget.meetup.id,
-        reason: 'Dispute: $reason',
-      );
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Meetup halted and flagged for dispute. Payout frozen.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _handleBuddyAutoComplete(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -445,22 +357,6 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               ),
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                  onPressed: () => _handleClientDispute(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEF2F2),
-                    foregroundColor: Colors.red.shade700,
-                    elevation: 0,
-                    side: BorderSide(color: Colors.red.shade200),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: const Icon(Icons.warning_amber_rounded, size: 17),
-                  label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-            ),
           ],
 
           // Buddy View: Enter End PIN button & Auto-Complete fallback if client left early
@@ -505,22 +401,6 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               ],
             ),
             const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                  onPressed: () => _handleClientDispute(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFFEF2F2),
-                    foregroundColor: Colors.red.shade700,
-                    elevation: 0,
-                    side: BorderSide(color: Colors.red.shade200),
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: const Icon(Icons.warning_amber_rounded, size: 17),
-                  label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                ),
-              ),
           ],
 
           // Default view for any spectator/guest or fallback

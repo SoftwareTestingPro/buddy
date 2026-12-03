@@ -1989,30 +1989,55 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                       ],
                     ),
                   ),
-                  if (b.status == MeetupStatus.confirmed && b.startedAt == null) ...[
+                  if (b.status == MeetupStatus.confirmed || b.status == MeetupStatus.inProgress) ...[
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         onPressed: () async {
+                          const issueOptions = [
+                            'Fake / Wrong Identity',
+                            'Companion Left Early / Dispute',
+                            'Safety / Misconduct',
+                            'Other Issue',
+                          ];
+                          String selectedIssue = issueOptions.first;
                           final reasonController = TextEditingController();
                           String? reasonError;
-                          final reason = await showDialog<String?>(
+                          final result = await showDialog<String?>(
                             context: context,
                             builder: (ctx) => StatefulBuilder(
                               builder: (ctx, setDialogState) => AlertDialog(
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                title: const Text('Report Fake / Wrong Identity?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                                title: const Text('Need Support?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
                                 content: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'If the person at the venue does not match their profile (photo, gender, or identity), do NOT share the Start PIN.\n\nReporting will halt the meetup, freeze escrow, waive any cancellation fee, and flag the profile for review.',
-                                      style: TextStyle(fontSize: 13, height: 1.4),
+                                      'Submitting a support report will halt the meetup, freeze escrow, and notify support for review.',
+                                      style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary, height: 1.4),
                                     ),
                                     const SizedBox(height: 12),
-                                    const Text('Reason / Comment *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                    const Text('Issue Type *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                    const SizedBox(height: 6),
+                                    DropdownButtonFormField<String>(
+                                      value: selectedIssue,
+                                      borderRadius: BorderRadius.circular(14),
+                                      dropdownColor: Colors.white,
+                                      decoration: InputDecoration(
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
+                                      items: issueOptions
+                                          .map((opt) => DropdownMenuItem(value: opt, child: Text(opt, style: const TextStyle(fontSize: 13))))
+                                          .toList(),
+                                      onChanged: (val) {
+                                        if (val != null) setDialogState(() => selectedIssue = val);
+                                      },
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text('Comment / Details *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
                                     const SizedBox(height: 6),
                                     TextField(
                                       controller: reasonController,
@@ -2024,7 +2049,7 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                         }
                                       },
                                       decoration: InputDecoration(
-                                        hintText: 'Describe the identity mismatch...',
+                                        hintText: 'Describe the issue...',
                                         hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
                                         errorText: reasonError,
                                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -2047,28 +2072,23 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     onPressed: () {
                                       final text = reasonController.text.trim();
                                       if (text.isEmpty) {
-                                        setDialogState(() => reasonError = 'Please enter a reason');
+                                        setDialogState(() => reasonError = 'Please enter a comment');
                                         return;
                                       }
-                                      Navigator.of(ctx).pop(text);
+                                      Navigator.of(ctx).pop('$selectedIssue: $text');
                                     },
-                                    child: const Text('Report & Freeze Escrow'),
+                                    child: const Text('Submit & Freeze Escrow'),
                                   ),
                                 ],
                               ),
                             ),
                           );
-                          if (reason != null && reason.isNotEmpty) {
-                            await BuddyRepository.instance.updateMeetupStatus(
-                              b.id,
-                              MeetupStatus.disputed,
-                              cancelledByUserId: repo.currentUser?.id,
-                              cancellationReason: 'Fake / Wrong Identity: $reason',
-                            );
+                          if (result != null && result.isNotEmpty) {
+                            await BuddyRepository.instance.disputeSession(b.id, reason: result);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Reported Fake / Wrong Identity. Escrow frozen for review.'),
+                                  content: Text('Support report submitted. Escrow frozen for review.'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
@@ -2081,8 +2101,8 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        icon: const Icon(Icons.report_gmailerrorred_rounded, size: 17),
-                        label: const Text('Report Fake / Wrong Identity', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        icon: const Icon(Icons.support_agent_rounded, size: 17),
+                        label: const Text('Need Support', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                       ),
                     ),
                   ],

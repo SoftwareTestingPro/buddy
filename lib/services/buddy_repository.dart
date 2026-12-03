@@ -270,6 +270,9 @@ class BuddyRepository extends ChangeNotifier {
             endPin: row['end_pin']?.toString() ?? '',
             completedAt: parsedCompletedAt,
             cancelledAt: parsedCancelledAt,
+            createdAt: row['created_at'] != null
+                ? DateTime.tryParse(row['created_at'].toString())?.toLocal()
+                : null,
             suggestedDateTime: row['suggested_date_time'] != null
                 ? DateTime.tryParse(row['suggested_date_time'].toString())?.toLocal()
                 : null,
@@ -1253,6 +1256,8 @@ class BuddyRepository extends ChangeNotifier {
       meetupId,
       MeetupStatus.disputed,
       completedAt: DateTime.now(),
+      cancelledByUserId: _currentUser?.id,
+      cancellationReason: reason,
     );
   }
 

@@ -1408,6 +1408,54 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: 10),
+                                  if (b.cancellationReason.trim().isNotEmpty) ...[
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(10),
+                                      margin: const EdgeInsets.only(bottom: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEF2F2),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: const Color(0xFFFECACA)),
+                                      ),
+                                      child: Builder(
+                                        builder: (context) {
+                                          final currentUid = repo.currentUser?.id;
+                                          final isReporter = currentUid != null && currentUid == b.cancelledByUserId;
+                                          final reporterName = b.cancelledByUserId == b.buddyId
+                                              ? b.buddyName
+                                              : (b.cancelledByUserId == b.clientId ? b.clientName : '');
+                                          final whoLabel = isReporter
+                                              ? 'Reported by You'
+                                              : (reporterName.isNotEmpty ? 'Reported by $reporterName' : '');
+                                          return Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              if (whoLabel.isNotEmpty) ...[
+                                                Text(
+                                                  whoLabel,
+                                                  style: const TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: Color(0xFF7F1D1D),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                              ],
+                                              Text(
+                                                b.cancellationReason.trim(),
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF991B1B),
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
@@ -1889,61 +1937,6 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                             ),
                             const SizedBox(width: 8),
                           ],
-                          if (b.status == MeetupStatus.confirmed && b.startedAt == null)
-                            OutlinedButton.icon(
-                              onPressed: () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                                    title: const Text('Report Fake / Wrong Identity?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                                    content: const Text(
-                                      'If the person at the venue does not match their profile (photo, gender, or identity), do NOT share the Start PIN.\n\nReporting will halt the meetup, freeze escrow, waive any cancellation fee, and flag the profile for review.',
-                                      style: TextStyle(fontSize: 13, height: 1.4),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.of(ctx).pop(false),
-                                        child: const Text('Cancel'),
-                                      ),
-                                      ElevatedButton(
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: Colors.red.shade700,
-                                          foregroundColor: Colors.white,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                        ),
-                                        onPressed: () => Navigator.of(ctx).pop(true),
-                                        child: const Text('Report & Freeze Escrow'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (confirmed == true) {
-                                  await BuddyRepository.instance.updateMeetupStatus(
-                                    b.id,
-                                    MeetupStatus.disputed,
-                                    cancelledByUserId: repo.currentUser?.id,
-                                    cancellationReason: 'Reported Fake / Wrong Identity at venue.',
-                                  );
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Reported Fake / Wrong Identity. Escrow frozen for review.'),
-                                        backgroundColor: Colors.red,
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.red.shade700,
-                                side: BorderSide(color: Colors.red.shade300),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              icon: const Icon(Icons.report_gmailerrorred_rounded, size: 16),
-                              label: const Text('Report Fake / Wrong Identity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                            ),
                           if (b.status == MeetupStatus.confirmed &&
                               b.startedAt == null &&
                               DateTime.now().isAfter(b.dateTime.add(Duration(hours: b.durationHours))))
@@ -1996,6 +1989,103 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                       ],
                     ),
                   ),
+                  if (b.status == MeetupStatus.confirmed && b.startedAt == null) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final reasonController = TextEditingController();
+                          String? reasonError;
+                          final reason = await showDialog<String?>(
+                            context: context,
+                            builder: (ctx) => StatefulBuilder(
+                              builder: (ctx, setDialogState) => AlertDialog(
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                title: const Text('Report Fake / Wrong Identity?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'If the person at the venue does not match their profile (photo, gender, or identity), do NOT share the Start PIN.\n\nReporting will halt the meetup, freeze escrow, waive any cancellation fee, and flag the profile for review.',
+                                      style: TextStyle(fontSize: 13, height: 1.4),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Text('Reason / Comment *', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                    const SizedBox(height: 6),
+                                    TextField(
+                                      controller: reasonController,
+                                      maxLines: 2,
+                                      textCapitalization: TextCapitalization.sentences,
+                                      onChanged: (_) {
+                                        if (reasonError != null) {
+                                          setDialogState(() => reasonError = null);
+                                        }
+                                      },
+                                      decoration: InputDecoration(
+                                        hintText: 'Describe the identity mismatch...',
+                                        hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                                        errorText: reasonError,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(null),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.red.shade700,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    ),
+                                    onPressed: () {
+                                      final text = reasonController.text.trim();
+                                      if (text.isEmpty) {
+                                        setDialogState(() => reasonError = 'Please enter a reason');
+                                        return;
+                                      }
+                                      Navigator.of(ctx).pop(text);
+                                    },
+                                    child: const Text('Report & Freeze Escrow'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (reason != null && reason.isNotEmpty) {
+                            await BuddyRepository.instance.updateMeetupStatus(
+                              b.id,
+                              MeetupStatus.disputed,
+                              cancelledByUserId: repo.currentUser?.id,
+                              cancellationReason: 'Fake / Wrong Identity: $reason',
+                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Reported Fake / Wrong Identity. Escrow frozen for review.'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red.shade700,
+                          side: BorderSide(color: Colors.red.shade300),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: const Icon(Icons.report_gmailerrorred_rounded, size: 17),
+                        label: const Text('Report Fake / Wrong Identity', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );

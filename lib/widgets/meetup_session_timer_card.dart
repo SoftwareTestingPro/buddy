@@ -150,9 +150,13 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                               ReviewSubmissionDialog.show(context, widget.meetup);
                             }
                           } else if (ctx.mounted) {
+                            final locked = BuddyRepository.instance.isEndPinLocked(widget.meetup.id);
+                            final rem = BuddyRepository.instance.endPinRemainingAttempts(widget.meetup.id);
                             setState(() {
                               isSubmitting = false;
-                              errorMessage = 'Invalid End PIN. Please check with client.';
+                              errorMessage = locked
+                                  ? 'Too many failed attempts. Locked for 15 minutes.'
+                                  : 'Invalid End PIN. $rem ${rem == 1 ? "attempt" : "attempts"} remaining.';
                             });
                           }
                         },

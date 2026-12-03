@@ -16,7 +16,39 @@ class BuddyRepository extends ChangeNotifier {
   final List<Meetup> _meetups = [];
   final Set<String> _wishlistBuddyIds = {};
   final List<Review> _reviews = [];
+  final Map<String, int> _startPinAttempts = {};
+  final Map<String, DateTime> _startPinLockoutUntil = {};
+  final Map<String, int> _endPinAttempts = {};
+  final Map<String, DateTime> _endPinLockoutUntil = {};
   bool _isLoading = false;
+
+  bool isStartPinLocked(String meetupId) {
+    final until = _startPinLockoutUntil[meetupId];
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _startPinLockoutUntil.remove(meetupId);
+      _startPinAttempts.remove(meetupId);
+      return false;
+    }
+    return true;
+  }
+
+  int startPinRemainingAttempts(String meetupId) =>
+      (5 - (_startPinAttempts[meetupId] ?? 0)).clamp(0, 5);
+
+  bool isEndPinLocked(String meetupId) {
+    final until = _endPinLockoutUntil[meetupId];
+    if (until == null) return false;
+    if (DateTime.now().isAfter(until)) {
+      _endPinLockoutUntil.remove(meetupId);
+      _endPinAttempts.remove(meetupId);
+      return false;
+    }
+    return true;
+  }
+
+  int endPinRemainingAttempts(String meetupId) =>
+      (5 - (_endPinAttempts[meetupId] ?? 0)).clamp(0, 5);
   int _activeHomeTabIndex = 0;
 
   late final GoogleSignIn _googleSignIn;
@@ -1135,6 +1167,7 @@ class BuddyRepository extends ChangeNotifier {
   /// Verify 4-digit start PIN and begin in-progress meetup session.
   /// Dynamically generates the 4-digit End PIN only upon successful start.
   Future<bool> verifyAndStartMeetup(String meetupId, String enteredPin) async {
+    if (isStartPinLocked(meetupId)) return false;
     // 1. First attempt to check local meetup
     var idx = _meetups.indexWhere((b) => b.id == meetupId);
     
@@ -1159,6 +1192,11 @@ class BuddyRepository extends ChangeNotifier {
         meetup = _meetups[freshIdx];
         final freshPin = meetup.startPin.trim();
         if (freshPin != cleanEntered) {
+          final attempts = (_startPinAttempts[meetupId] ?? 0) + 1;
+          _startPinAttempts[meetupId] = attempts;
+          if (attempts >= 5) {
+            _startPinLockoutUntil[meetupId] = DateTime.now().add(const Duration(minutes: 15));
+          }
           return false;
         }
       } else {
@@ -1166,6 +1204,8 @@ class BuddyRepository extends ChangeNotifier {
       }
     }
 
+    _startPinAttempts.remove(meetupId);
+    _startPinLockoutUntil.remove(meetupId);
     final now = DateTime.now();
     // Generate End PIN dynamically using secure random (1000 - 9999) now that session starts
     final dynamicEndPin = (1000 + Random.secure().nextInt(9000)).toString();
@@ -1181,14 +1221,22 @@ class BuddyRepository extends ChangeNotifier {
 
   /// Verify 4-digit End PIN provided by client to buddy when meetup finishes
   Future<bool> verifyAndEndMeetup(String meetupId, String enteredEndPin) async {
+    if (isEndPinLocked(meetupId)) return false;
     final idx = _meetups.indexWhere((b) => b.id == meetupId);
     if (idx < 0) return false;
 
     final meetup = _meetups[idx];
     if (meetup.endPin.trim() != enteredEndPin.trim()) {
+      final attempts = (_endPinAttempts[meetupId] ?? 0) + 1;
+      _endPinAttempts[meetupId] = attempts;
+      if (attempts >= 5) {
+        _endPinLockoutUntil[meetupId] = DateTime.now().add(const Duration(minutes: 15));
+      }
       return false;
     }
 
+    _endPinAttempts.remove(meetupId);
+    _endPinLockoutUntil.remove(meetupId);
     final now = DateTime.now();
     await updateMeetupStatus(
       meetupId,

@@ -809,20 +809,14 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Row(
                 children: [
                   // App Brand Logo with Gradient
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      gradient: AppTheme.primaryGradient,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primary.withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      'assets/app_icon.png',
+                      width: 40,
+                      height: 40,
+                      fit: BoxFit.cover,
                     ),
-                    child: const Icon(Icons.flash_on_rounded, color: Colors.white, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Column(

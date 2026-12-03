@@ -216,9 +216,13 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                               );
                             }
                           } else if (ctx.mounted) {
+                            final locked = BuddyRepository.instance.isStartPinLocked(meetup.id);
+                            final rem = BuddyRepository.instance.startPinRemainingAttempts(meetup.id);
                             setState(() {
                               isSubmitting = false;
-                              errorMessage = 'Incorrect PIN. Please re-check with client.';
+                              errorMessage = locked
+                                  ? 'Too many failed attempts. Locked for 15 minutes.'
+                                  : 'Incorrect PIN. $rem ${rem == 1 ? "attempt" : "attempts"} remaining.';
                             });
                           }
                         },

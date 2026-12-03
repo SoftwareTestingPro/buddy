@@ -404,10 +404,9 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                ElevatedButton.icon(
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
                   onPressed: () => _handleClientDispute(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFFEF2F2),
@@ -420,7 +419,6 @@ class _MeetupSessionTimerCardState extends State<MeetupSessionTimerCard> {
                   icon: const Icon(Icons.warning_amber_rounded, size: 17),
                   label: const Text('Companion Left Early / Dispute', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                 ),
-              ],
             ),
           ],
 

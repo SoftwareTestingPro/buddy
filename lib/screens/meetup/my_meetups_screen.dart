@@ -1889,6 +1889,61 @@ class _MyMeetupsScreenState extends State<MyMeetupsScreen> {
                             ),
                             const SizedBox(width: 8),
                           ],
+                          if (b.status == MeetupStatus.confirmed && b.startedAt == null)
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                                    title: const Text('Report Fake / Wrong Identity?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                                    content: const Text(
+                                      'If the person at the venue does not match their profile (photo, gender, or identity), do NOT share the Start PIN.\n\nReporting will halt the meetup, freeze escrow, waive any cancellation fee, and flag the profile for review.',
+                                      style: TextStyle(fontSize: 13, height: 1.4),
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => Navigator.of(ctx).pop(false),
+                                        child: const Text('Cancel'),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.red.shade700,
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        ),
+                                        onPressed: () => Navigator.of(ctx).pop(true),
+                                        child: const Text('Report & Freeze Escrow'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (confirmed == true) {
+                                  await BuddyRepository.instance.updateMeetupStatus(
+                                    b.id,
+                                    MeetupStatus.disputed,
+                                    cancelledByUserId: repo.currentUser?.id,
+                                    cancellationReason: 'Reported Fake / Wrong Identity at venue.',
+                                  );
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Reported Fake / Wrong Identity. Escrow frozen for review.'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.red.shade700,
+                                side: BorderSide(color: Colors.red.shade300),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              icon: const Icon(Icons.report_gmailerrorred_rounded, size: 16),
+                              label: const Text('Report Fake / Wrong Identity', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                            ),
                           if (b.status == MeetupStatus.confirmed &&
                               b.startedAt == null &&
                               DateTime.now().isAfter(b.dateTime.add(Duration(hours: b.durationHours))))

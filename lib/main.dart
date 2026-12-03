@@ -9,6 +9,7 @@ import 'screens/auth/profile_setup_screen.dart';
 import 'screens/home/home_screen.dart';
 import 'services/buddy_repository.dart';
 import 'services/notification_service.dart';
+import 'services/push_notification_service.dart';
 import 'theme/app_theme.dart';
 
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -25,6 +26,13 @@ void main() async {
   // Link notification service to navigator overlay
   NotificationService.instance.navigatorKey = appNavigatorKey;
   await NotificationService.instance.init(BuddyRepository.instance.currentUser?.id);
+
+  // Initialize Push Notifications (FCM)
+  await PushNotificationService.instance.initialize();
+  final currentUserId = BuddyRepository.instance.currentUser?.id;
+  if (currentUserId != null) {
+    PushNotificationService.instance.registerUser(currentUserId);
+  }
 
   runApp(const BuddyApp());
 }
@@ -96,6 +104,7 @@ class _AuthGateState extends State<AuthGate> {
         }
 
         final user = repo.currentUser!;
+        PushNotificationService.instance.registerUser(user.id);
         // Mandatory profile completion gate:
         // If a user has logged in but has not saved their mandatory profile details,
         // stay on ProfileSetupScreen across browser refreshes or app re-launches.
@@ -120,9 +129,11 @@ class _OfflineGuard extends StatefulWidget {
   State<_OfflineGuard> createState() => _OfflineGuardState();
 }
 
-class _OfflineGuardState extends State<_OfflineGuard> {
+class _OfflineGuardState extends State<_OfflineGuard> with WidgetsBindingObserver {
   bool _isOffline = false;
   Timer? _timer;
+  Timer? _resumeGraceTimer;
+  DateTime? _ignoreOfflineUntil;
 
   static const ColorFilter _greyscaleFilter = ColorFilter.matrix(<double>[
     0.2126, 0.7152, 0.0722, 0, 0,
@@ -134,14 +145,28 @@ class _OfflineGuardState extends State<_OfflineGuard> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkConnectivity();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _checkConnectivity());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _resumeGraceTimer?.cancel();
     _timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _ignoreOfflineUntil = DateTime.now().add(const Duration(milliseconds: 1500));
+      _resumeGraceTimer?.cancel();
+      _resumeGraceTimer = Timer(const Duration(milliseconds: 1500), () {
+        if (mounted) _checkConnectivity();
+      });
+    }
   }
 
   Future<void> _checkConnectivity() async {
@@ -155,6 +180,11 @@ class _OfflineGuardState extends State<_OfflineGuard> {
       offline = false;
     } catch (_) {
       offline = true;
+    }
+    if (offline &&
+        _ignoreOfflineUntil != null &&
+        DateTime.now().isBefore(_ignoreOfflineUntil!)) {
+      return;
     }
     if (mounted && offline != _isOffline) {
       setState(() => _isOffline = offline);

@@ -1,83 +1,85 @@
-# Buddy - Rent a Buddy & Safe Connections Platform
+# Buddy — App Training & End-to-End Flow Guide
 
-**Buddy** is a fast, responsive, cross-platform Flutter application (Android + Web) inspired by companionship platforms like [buddysearch.in](https://buddysearch.in/). It features an original modern design system (coral & indigo aesthetics), robust authentication architecture, and a free-tier database layer (Supabase PostgreSQL / Firebase Firestore).
-
----
-
-## 🚀 Key Features
-
-1. **Original Visual Identity & Design System**:
-   - Built with Material 3 styling, custom trust badges, rounded modern cards, and a warm coral (`#FF5364`) + deep iris indigo (`#6C5CE7`) palette.
-   - Clean card-based layouts for verified buddies with activity tags, ratings, and instant booking hooks.
-
-2. **Core Sub-pages & Modules**:
-   - **Explore & Search Hub**: Search buddies by keywords, filter across 12+ Pan-India cities (Delhi NCR, Bengaluru, Mumbai, Pune, Kolkata, Jaipur, etc.), and filter by 8 distinct hangout categories.
-   - **Interactive Buddy Earnings Calculator**: Allows users to calculate potential income by adjusting hours/week and desired hourly rate (e.g. ₹15,000 to ₹60,000+/month).
-   - **Multi-step Profile Setup & Onboarding**: Name, verified phone number validation, city selection, bio, and a toggle to "Become a Verified Buddy" with hourly rate and preferred activities.
-   - **Public Venue Booking Flow**: Schedule date, time, duration (hours), public meeting point (Starbucks, mall, park), special notes, and safety agreement.
-   - **My Bookings Manager**: View active, confirmed, and completed sessions with live cost breakdowns.
-   - **Transparent Membership Plans**: Free Explorer, Buddy Plus (₹399/mo), and VIP Pass (₹899/3mo).
-
-3. **Security & Free-Tier Database**:
-   - **Zero Secrets in Git**: Sensitive credentials stored strictly in `.env` (which is included in `.gitignore`). Template committed as [`.env.example`](.env.example).
-   - **Database Security Rules**:
-     - Supabase PostgreSQL schema with Row Level Security (RLS) located in [`security/supabase_schema_and_rules.sql`](security/supabase_schema_and_rules.sql).
-     - Firebase Cloud Firestore security rules located in [`security/firestore.rules`](security/firestore.rules).
-   - **Offline-First & Graceful Fallback**: Works immediately out-of-the-box with a local cached repository so the app can be tested right away without requiring immediate cloud setup.
+## 1. App Purpose & Concept
+**Buddy** is a platonic social meetup and companionship platform across India.
+- **For Clients**: Find trusted local companions ("Buddies") for coffee, movies, city walks, shopping, gaming, fitness, or events in **verified public venues**.
+- **For Buddies ("Offer Meetups & Earn")**: Turn free time into income by setting your own hourly rate, daily availability window, available days of the week, and activity categories, with direct UPI payouts after completed meetups.
+- **Privacy & Safety**: Mobile numbers are never shared by the platform. Users coordinate via **in-app Meetup Chat**, and meetups are verified in person using **4-digit Start & End PINs**.
 
 ---
 
-## 🛠️ Project Structure
-
-```
-Buddy/
-├── .env.example                       # Environment secrets template
-├── .env                              # Local secrets (gitignored)
-├── pubspec.yaml                      # Dependencies & asset declarations
-├── security/
-│   ├── supabase_schema_and_rules.sql # Supabase RLS security rules & schema
-│   └── firestore.rules               # Firestore security rules
-├── lib/
-│   ├── main.dart                     # App entry point
-│   ├── config/
-│   │   └── app_config.dart           # Safe .env loader
-│   ├── models/
-│   │   ├── user_profile.dart         # User & Buddy profile model
-│   │   ├── booking.dart              # Booking schedule model
-│   │   └── category_and_plans.dart   # Categories & subscription models
-│   ├── services/
-│   │   ├── mock_data.dart            # Pan-India cities, categories, buddies
-│   │   └── buddy_repository.dart     # Auth, session & booking manager
-│   ├── theme/
-│   │   └── app_theme.dart            # Coral/Indigo palette & UI theme
-│   ├── widgets/
-│   │   └── buddy_card.dart           # Responsive Buddy profile card
-│   └── screens/
-│       ├── home/home_screen.dart     # Main exploration & navigation shell
-│       ├── auth/
-│       │   ├── google_auth_dialog.dart
-│       │   └── profile_setup_screen.dart
-│       ├── booking/
-│       │   ├── booking_modal.dart
-│       │   └── my_bookings_screen.dart
-│       ├── calculator/earnings_calculator_screen.dart
-│       └── plans/membership_plans_screen.dart
-```
+## 2. Onboarding & Authentication Flow
+1. **Onboarding Slides (`OnboardingScreen`)**: First-time users see 4 swipeable slides explaining platonic meetups, earning potential, escrow/PIN safety, and a **Skip** / **Get Started** button.
+2. **Google Sign-In (`GoogleLoginScreen`)**: Mandatory Google authentication.
+3. **Profile Setup (`ProfileSetupScreen`)**: New users must complete:
+   - Full Name (as per Aadhaar), Gender, Date of Birth (18+ required), Mobile Number, State, and City.
+4. **Offline Guard (`_OfflineGuard`)**: If the device loses internet connectivity, a bottom red banner (`You are offline. Connect to internet to continue.`) appears and the app is greyed out and non-interactive until online.
 
 ---
 
-## 🏃 Running the Application
+## 3. Explore, Search & Filters
+- **Search**: Search buddies by name, city, or bio, with an instant clear (`X`) button.
+- **Filter Modal**:
+  - **State & City**
+  - **Activity Category** (Multiselect 2-column grid)
+  - **Sort By**: `Recommended` (highest membership plan tier + Bayesian weighted rating), `Price: Low`, `Top Rated`
+  - **Gender Preference**: `Everyone`, `Females`, `Males`
+  - **Age Range**: `18–65`
+  - **Max Hourly Rate**
+- **Buddy Card & Profile (`BuddyDetailScreen`)**:
+  - Shows plan badge (`STAR BUDDY`, `PREMIUM BUDDY`, `STANDARD BUDDY`, `BASIC BUDDY`), gender, age, rating & reviews, availability hours & days, bio, and open activities.
 
-### 1. Web
-```bash
-flutter run -d chrome
-# Or to build release:
-flutter build web --release
-```
+---
 
-### 2. Android
-```bash
-flutter run -d android
-# Or to build APK:
-flutter build apk --release
-```
+## 4. Requesting a Meetup & Split Payment
+1. Client taps **Request Meetup** on a buddy's profile.
+2. Selects **Activity**, **Date**, **Time** (validated against the buddy's `availabilityStartHour`–`availabilityEndHour` and `availableDays`), **Duration (hrs)**, **Public Meeting Point**, and optional **Notes**.
+3. **Split Payment**:
+   - If the client has a positive **Wallet Balance** (e.g., from ₹50 Inconvenience Compensation), they can check **Use Wallet Balance** to apply it toward the total.
+   - The remaining amount is paid via **UPI / Card** into **Safety Escrow**.
+4. Meetup is created in **`PENDING`** status with a randomly generated **4-digit Start PIN** (visible only to the client).
+
+---
+
+## 5. Meetup States & End-to-End Lifecycle
+
+| State | Description | Available Actions |
+|---|---|---|
+| **`PENDING`** | Request sent; awaiting buddy response. | **Buddy**: `Confirm Availability`, `Suggest Time`, `Cancel meetup`.<br>**Client**: `Cancel meetup` (or `Accept` / `Decline` if buddy suggested a new time). |
+| **`CONFIRMED`** | Buddy accepted the slot. Start PIN is active. | **Client**: Shares **Start PIN** in person; can `Chat` or `Cancel meetup`.<br>**Buddy**: Taps `Enter Start PIN & Begin Meetup`; can `Chat` or `Cancel meetup`.<br>**Both (after scheduled end time if never started)**: `Report No-Show`. |
+| **`IN PROGRESS`** | Buddy verified the Start PIN. Live countdown timer runs. End PIN is generated for the client. | **Client**: Shares **End PIN** when meetup ends; can `Chat` or `Companion Left Early / Dispute`.<br>**Buddy**: Taps `Enter End PIN & Conclude`; can `Chat` or `Companion Left Early / Dispute`. |
+| **`COMPLETED`** | Buddy verified the End PIN. Escrow is released to buddy's UPI (minus 10% platform commission, 2% gateway fee, ₹2.00 UPI fee, and any pending penalty debt). | **Both**: `Rate & Review` (once per meetup), view read-only `Chat`. |
+| **`CANCELLED`** | Cancelled by client or buddy (with mandatory reason). | View **Cancellation Breakup** (amounts in 2 decimal places). |
+| **`EXPIRED`** | Pending request not confirmed before `autoExpiryDeadline` (2 hours before meetup, or 20-minute Guaranteed Response Window for short-notice requests). | **Client**: 100% refund breakup shown.<br>**Buddy**: Payout breakup hidden. |
+| **`DISPUTED`** | Either party flagged `Companion Left Early / Dispute` during `IN PROGRESS`. | Payout/refund paused; **Actual Meetup Duration** (from `startedAt` to dispute time) shown for admin review. |
+| **`NO SHOW`** | Reported by either party after scheduled meetup end time when Start PIN was never entered. | Meetup closed; no further cancellations allowed. |
+
+### PIN Security (5-Attempt Limit + Lockout)
+- Both **Start PIN** and **End PIN** allow **5 attempts** per meetup.
+- After 5 wrong attempts, PIN entry is **locked for 15 minutes** to prevent brute-forcing.
+
+---
+
+## 6. Cancellation, Refund & Inconvenience Compensation Matrix
+
+| Who Cancelled | Timing / State | Client Impact | Buddy Impact |
+|---|---|---|---|
+| **Client** | `PENDING` | **100% Refund** (₹0 charges). | ₹0 payout. |
+| **Client** | `CONFIRMED` (> 2 hrs before start) | **5% Cancellation Fee** deducted; **95% refunded** to original payment mode. | ₹0 payout. |
+| **Client** | `CONFIRMED` (< 2 hrs before start) | **30% Cancellation Fee** deducted; **70% refunded**. | **+ ₹50.00 Inconvenience Compensation** credited to buddy's **Wallet** (not shown to client). |
+| **Buddy** | `PENDING` | **100% Refund** to client. | ₹0 penalty. |
+| **Buddy** | `CONFIRMED` (> 2 hrs before start) | **100% Refund** to client. | **₹50.00 Penalty** deducted from buddy's wallet (or added to `penaltyDebt` for next payout if wallet < ₹50). |
+| **Buddy** | `CONFIRMED` (< 2 hrs before start) | **100% Refund** to original payment mode **+ ₹50.00 Inconvenience Compensation** credited to client's **Wallet**. | **₹150.00 Penalty** deducted from buddy's wallet (or added to `penaltyDebt` for next payout if wallet < ₹150). |
+
+---
+
+## 7. In-App Meetup Chat
+- **Active** during `CONFIRMED` and `IN PROGRESS`; **Read-only** once `COMPLETED`, `CANCELLED`, `EXPIRED`, or `NO SHOW`.
+- Includes **Quick-Reply Chips** (*"I've arrived at the meeting point"*, *"Running 5 mins late"*, *"What are you wearing?"*, *"I'm near the entrance"*).
+- Unread messages show a red count badge on the **Chat** button and trigger an in-app notification.
+
+---
+
+## 8. Account Deletion Rules
+- Deleting an account removes the user's profile, received reviews, and notifications from Supabase.
+- Past **meetups** and **reviews given by the deleted user** are preserved for the other party (so buddy earnings, meetup counts, and ratings remain accurate). Clicking a deleted user's name in a meetup shows `"User no longer exists."`.

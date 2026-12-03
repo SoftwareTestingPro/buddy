@@ -358,7 +358,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter your name as per Aadhaar' : null,
                   ),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
+                  DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(16),
+                    dropdownColor: Colors.white,
+                    elevation: 4,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
                     value: _selectedGender,
                     hint: const Text('Select Gender'),
                     decoration: const InputDecoration(
@@ -541,7 +545,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ),
                   const SizedBox(height: 16),
                   // Cascading State & City Dropdowns
-                  DropdownButtonFormField<String>(
+                  DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(16),
+                    dropdownColor: Colors.white,
+                    elevation: 4,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
                     value: _selectedState,
                     hint: const Text('Select State'),
                     decoration: const InputDecoration(
@@ -562,7 +570,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
+                  DropdownButtonFormField<String>(
+                    borderRadius: BorderRadius.circular(16),
+                    dropdownColor: Colors.white,
+                    elevation: 4,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
                     value: (_selectedState != null && (indiaStatesAndDistricts[_selectedState]?.contains(_selectedCity) ?? false))
                         ? _selectedCity
                         : null,

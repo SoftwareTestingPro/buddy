@@ -37,9 +37,54 @@
 
   <title>Buddy — Local Meetups & Companionship</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="main.dart.js" as="script">
   <meta name="google-signin-client_id" content="606517458068-ae9phm4df75auitujf788saaqhotqt29.apps.googleusercontent.com">
+  <style>
+    #buddy-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      z-index: 9999;
+      transition: opacity 0.25s ease-out;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #buddy-splash img {
+      width: 76px;
+      height: 76px;
+      border-radius: 18px;
+      margin-bottom: 16px;
+    }
+    #buddy-splash .spinner {
+      width: 26px;
+      height: 26px;
+      border: 3px solid #fde2e8;
+      border-top-color: #e91e63;
+      border-radius: 50%;
+      animation: buddy-spin 0.8s linear infinite;
+    }
+    @keyframes buddy-spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 <body>
+  <div id="buddy-splash">
+    <img src="icons/Icon-192.png" alt="Buddy">
+    <div class="spinner"></div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('buddy-splash');
+      if (splash) {
+        splash.style.opacity = '0';
+        setTimeout(function () { splash.remove(); }, 260);
+      }
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

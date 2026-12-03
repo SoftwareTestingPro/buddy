@@ -27,14 +27,15 @@ void main() async {
   NotificationService.instance.navigatorKey = appNavigatorKey;
   await NotificationService.instance.init(BuddyRepository.instance.currentUser?.id);
 
-  // Initialize Push Notifications (FCM)
-  await PushNotificationService.instance.initialize();
-  final currentUserId = BuddyRepository.instance.currentUser?.id;
-  if (currentUserId != null) {
-    PushNotificationService.instance.registerUser(currentUserId);
-  }
-
   runApp(const BuddyApp());
+
+  // Initialize Push Notifications (FCM) without blocking first frame
+  PushNotificationService.instance.initialize().then((_) {
+    final currentUserId = BuddyRepository.instance.currentUser?.id;
+    if (currentUserId != null) {
+      PushNotificationService.instance.registerUser(currentUserId);
+    }
+  });
 }
 
 class BuddyApp extends StatelessWidget {

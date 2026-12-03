@@ -32,8 +32,11 @@ class SupabaseService {
     }
 
     try {
+      final query = (email != null && email.isNotEmpty)
+          ? 'email=eq.${Uri.encodeComponent(email)}'
+          : 'id=eq.$userId';
       final url = Uri.parse(
-        '${AppConfig.supabaseUrl}/rest/v1/profiles?id=eq.$userId&select=*',
+        '${AppConfig.supabaseUrl}/rest/v1/profiles?$query&select=*',
       );
       final response = await http.get(url, headers: _headers);
 

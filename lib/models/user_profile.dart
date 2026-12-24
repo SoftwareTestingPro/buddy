@@ -26,6 +26,7 @@ class UserProfile {
   final int availabilityStartHour; // Starting hour companion is free (0..23, e.g. 16 for 4 PM)
   final int availabilityEndHour; // Ending hour companion is free (0..23, e.g. 22 for 10 PM)
   final List<int> availableDays; // Days available (1=Mon..7=Sun, default all 7 days)
+  final DateTime? lastSeen;
 
   UserProfile({
     required this.id,
@@ -55,6 +56,7 @@ class UserProfile {
     this.availabilityStartHour = 10,
     this.availabilityEndHour = 22,
     this.availableDays = const [1, 2, 3, 4, 5, 6, 7],
+    this.lastSeen,
   });
 
   bool get hasActivePlan => activePlanId != null && activePlanId!.isNotEmpty;
@@ -130,6 +132,7 @@ class UserProfile {
     int? availabilityEndHour,
     List<int>? availableDays,
     List<String>? galleryPhotos,
+    DateTime? lastSeen,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -159,6 +162,7 @@ class UserProfile {
       availabilityEndHour: availabilityEndHour ?? this.availabilityEndHour,
       availableDays: availableDays ?? this.availableDays,
       galleryPhotos: galleryPhotos ?? this.galleryPhotos,
+      lastSeen: lastSeen ?? this.lastSeen,
     );
   }
 
@@ -191,6 +195,7 @@ class UserProfile {
       'availabilityEndHour': availabilityEndHour,
       'availableDays': availableDays,
       'galleryPhotos': galleryPhotos,
+      'lastSeen': lastSeen?.toUtc().toIso8601String(),
     };
   }
 
@@ -233,6 +238,9 @@ class UserProfile {
       galleryPhotos: (json['galleryPhotos'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           (json['gallery_photos'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
           const [],
+      lastSeen: (json['lastSeen'] ?? json['last_seen']) != null
+          ? DateTime.tryParse((json['lastSeen'] ?? json['last_seen']).toString())?.toLocal()
+          : null,
     );
   }
 }

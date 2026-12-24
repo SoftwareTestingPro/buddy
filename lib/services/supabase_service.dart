@@ -55,6 +55,7 @@ class SupabaseService {
             'bio': row['bio'] ?? '',
             'avatarUrl': row['avatar_url'] ?? '',
             'galleryPhotos': row['gallery_photos'] ?? [],
+            'lastSeen': row['last_seen'],
             'gender': row['gender'] ?? '',
             'dateOfBirth': row['date_of_birth'],
             'isBuddy': row['is_buddy'] ?? false,
@@ -104,6 +105,7 @@ class SupabaseService {
             'bio': row['bio'] ?? '',
             'avatarUrl': row['avatar_url'] ?? '',
             'galleryPhotos': row['gallery_photos'] ?? [],
+            'lastSeen': row['last_seen'],
             'gender': row['gender'] ?? '',
             'dateOfBirth': row['date_of_birth'],
             'isBuddy': row['is_buddy'] ?? true,
@@ -582,6 +584,19 @@ class SupabaseService {
       debugPrint('[SupabaseService] Error submitting review: $e');
     }
     return false;
+  }
+
+  /// Update user's last_seen timestamp in Supabase
+  Future<void> updateLastSeen(String userId) async {
+    if (!isConfigured) return;
+    try {
+      final url = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/profiles?id=eq.$userId');
+      await http.patch(
+        url,
+        headers: _headers,
+        body: jsonEncode({'last_seen': DateTime.now().toUtc().toIso8601String()}),
+      );
+    } catch (_) {}
   }
 
   /// Fetch all reviews for a specific user (displayed in their profile)

@@ -1654,12 +1654,21 @@ class _ModernBuddyGridCard extends StatefulWidget {
 class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
   int _photoIndex = 0;
 
-  bool get _isAvailableNow {
-    final now = DateTime.now();
-    final inDay = widget.buddy.availableDays.contains(now.weekday);
-    final inHour = now.hour >= widget.buddy.availabilityStartHour &&
-        now.hour < widget.buddy.availabilityEndHour;
-    return inDay && inHour;
+  String? _presenceBadgeText() {
+    final ls = widget.buddy.lastSeen;
+    if (ls == null) return null;
+    final diff = DateTime.now().difference(ls);
+    if (diff.inMinutes < 5) return 'Available';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    return '${(diff.inDays / 7).floor()}w ago';
+  }
+
+  bool get _isOnlineNow {
+    final ls = widget.buddy.lastSeen;
+    if (ls == null) return false;
+    return DateTime.now().difference(ls).inMinutes < 5;
   }
 
   @override
@@ -1675,7 +1684,13 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
     ].join(' ');
     final nameAge = suffix.isNotEmpty ? '${buddy.fullName}, $suffix' : buddy.fullName;
     final photos = buddy.allPhotos;
-    final availableNow = _isAvailableNow;
+    final presenceText = _presenceBadgeText();
+    final isOnline = _isOnlineNow;
+    final shortState = _shortState(buddy.state);
+    final locationText = [
+      if (buddy.city.trim().isNotEmpty) buddy.city.trim(),
+      if (shortState.isNotEmpty) shortState,
+    ].join(', ');
 
     return GestureDetector(
       onTap: widget.onTap,
@@ -1786,21 +1801,25 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
                   spacing: 5,
                   runSpacing: 4,
                   children: [
-                    if (availableNow)
+                    if (presenceText != null)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF16A34A).withValues(alpha: 0.9),
+                          color: isOnline
+                              ? const Color(0xFF16A34A).withValues(alpha: 0.9)
+                              : Colors.black.withValues(alpha: 0.52),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.circle, color: Color(0xFF86EFAC), size: 7),
-                            SizedBox(width: 4),
+                            if (isOnline) ...[
+                              const Icon(Icons.circle, color: Color(0xFF86EFAC), size: 7),
+                              const SizedBox(width: 4),
+                            ],
                             Text(
-                              'Available',
-                              style: TextStyle(
+                              presenceText,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -1885,7 +1904,7 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
                         const SizedBox(width: 2),
                         Expanded(
                           child: Text(
-                            buddy.city.isNotEmpty ? buddy.city : buddy.state,
+                            locationText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -1940,6 +1959,52 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
         ),
       ),
     );
+  }
+
+  String _shortState(String state) {
+    final s = state.trim();
+    if (s.isEmpty) return '';
+    const map = <String, String>{
+      'andhra pradesh': 'AP',
+      'arunachal pradesh': 'AR',
+      'assam': 'AS',
+      'bihar': 'BR',
+      'chhattisgarh': 'CG',
+      'goa': 'GA',
+      'gujarat': 'GJ',
+      'haryana': 'HR',
+      'himachal pradesh': 'HP',
+      'jharkhand': 'JH',
+      'karnataka': 'KA',
+      'kerala': 'KL',
+      'madhya pradesh': 'MP',
+      'maharashtra': 'MH',
+      'manipur': 'MN',
+      'meghalaya': 'ML',
+      'mizoram': 'MZ',
+      'nagaland': 'NL',
+      'odisha': 'OD',
+      'punjab': 'PB',
+      'rajasthan': 'RJ',
+      'sikkim': 'SK',
+      'tamil nadu': 'TN',
+      'telangana': 'TS',
+      'tripura': 'TR',
+      'uttar pradesh': 'UP',
+      'uttarakhand': 'UK',
+      'west bengal': 'WB',
+      'delhi': 'DL',
+      'new delhi': 'DL',
+      'chandigarh': 'CH',
+      'jammu and kashmir': 'JK',
+      'jammu & kashmir': 'JK',
+      'ladakh': 'LA',
+      'puducherry': 'PY',
+      'andaman and nicobar islands': 'AN',
+      'dadra and nagar haveli and daman and diu': 'DD',
+      'lakshadweep': 'LD',
+    };
+    return map[s.toLowerCase()] ?? s;
   }
 
   Widget _buildFallbackAvatar() {

@@ -478,6 +478,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                     Builder(
                       builder: (context) {
                         final currentUser = BuddyRepository.instance.currentUser;
+                        final rawWallet = currentUser?.walletBalance ?? 0.0;
                         final wallet = BuddyRepository.instance.availableWalletBalance;
                         final walletUsed = _useWallet ? (wallet >= _totalPrice ? _totalPrice : wallet) : 0.0;
                         final remainingToPay = (_totalPrice - walletUsed).clamp(0.0, double.infinity);
@@ -491,6 +492,22 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                           ),
                           child: Column(
                             children: [
+                              if (rawWallet > 0 && wallet <= 0) ...[
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'Wallet Balance',
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary),
+                                    ),
+                                    Text(
+                                      '₹0 available (₹${rawWallet.toStringAsFixed(0)} held for pending)',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.orange.shade700),
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 16),
+                              ],
                               if (wallet > 0) ...[
                                 InkWell(
                                   onTap: () => setState(() => _useWallet = !_useWallet),

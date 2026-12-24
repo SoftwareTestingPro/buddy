@@ -147,6 +147,7 @@ class _OfflineGuardState extends State<_OfflineGuard> with WidgetsBindingObserve
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _ignoreOfflineUntil = DateTime.now().add(const Duration(milliseconds: 1500));
     _checkConnectivity();
     _timer = Timer.periodic(const Duration(seconds: 5), (_) => _checkConnectivity());
   }

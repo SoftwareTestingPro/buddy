@@ -36,6 +36,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String? _selectedGender;
   DateTime? _selectedDob;
   String _avatarUrl = '';
+  List<String> _photos = [];
   String? _avatarError;
   String? _dobError;
   bool _isSaving = false;
@@ -63,6 +64,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
 
     _avatarUrl = p.avatarUrl;
+    _photos = List<String>.from(p.allPhotos);
     _selectedGender = p.gender.isNotEmpty ? p.gender : null;
     _selectedDob = p.dateOfBirth;
   }
@@ -181,6 +183,111 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     });
   }
 
+  void _pickPhoto({int? replaceIndex}) {
+    if (replaceIndex == null && _photos.length >= 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum 6 photos allowed.')),
+      );
+      return;
+    }
+    final input = html.FileUploadInputElement()..accept = 'image/*';
+    input.click();
+    input.onChange.listen((e) {
+      final files = input.files;
+      if (files != null && files.isNotEmpty) {
+        final file = files[0];
+        final reader = html.FileReader();
+        reader.readAsDataUrl(file);
+        reader.onLoadEnd.listen((loadEvent) {
+          final res = reader.result;
+          if (res != null && mounted) {
+            final dataUrl = res.toString();
+            setState(() {
+              if (replaceIndex != null && replaceIndex < _photos.length) {
+                _photos[replaceIndex] = dataUrl;
+              } else if (_photos.length < 6) {
+                _photos.add(dataUrl);
+              }
+              _avatarUrl = _photos.isNotEmpty ? _photos.first : '';
+              _avatarError = null;
+            });
+          }
+        });
+      }
+    });
+  }
+
+  void _setDefaultPhoto(int index) {
+    if (index < 0 || index >= _photos.length) return;
+    setState(() {
+      final chosen = _photos.removeAt(index);
+      _photos.insert(0, chosen);
+      _avatarUrl = _photos.first;
+    });
+  }
+
+  void _removePhoto(int index) {
+    if (_photos.length <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('At least 1 profile photo is required.')),
+      );
+      return;
+    }
+    setState(() {
+      _photos.removeAt(index);
+      _avatarUrl = _photos.first;
+    });
+  }
+
+  void _showPhotoActions(int index) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (index != 0)
+              ListTile(
+                leading: const Icon(Icons.star_rounded, color: AppTheme.primary),
+                title: const Text('Set as Default Photo'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _setDefaultPhoto(index);
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.swap_horiz_rounded),
+              title: const Text('Replace Photo'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickPhoto(replaceIndex: index);
+              },
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline_rounded,
+                color: _photos.length <= 1 ? Colors.grey : Colors.red,
+              ),
+              title: Text(
+                'Remove Photo',
+                style: TextStyle(
+                  color: _photos.length <= 1 ? Colors.grey : Colors.red,
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _removePhoto(index);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveProfile() async {
     final formValid = _formKey.currentState!.validate();
     bool hasCustomError = false;
@@ -213,7 +320,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       city: _selectedCity ?? '',
       gender: _selectedGender ?? '',
       dateOfBirth: _selectedDob,
-      avatarUrl: _avatarUrl,
+      avatarUrl: _photos.isNotEmpty ? _photos.first : _avatarUrl,
+      galleryPhotos: _photos,
       bio: _bioController.text.trim(),
     );
 
@@ -285,7 +393,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                   ],
                                 ),
                                 child: AppAvatar(
-                                  avatarUrl: _avatarUrl,
+                                  avatarUrl: _photos.isNotEmpty ? _photos.first : _avatarUrl,
+      galleryPhotos: _photos,
                                   name: _nameController.text.trim().isNotEmpty
                                       ? _nameController.text.trim()
                                       : widget.initialProfile.fullName,
@@ -334,6 +443,95 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             style: const TextStyle(color: Colors.red, fontSize: 12, fontWeight: FontWeight.w600),
                           ),
                         ],
+                        const SizedBox(height: 14),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Your Photos (${_photos.length}/6)',
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 82,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: _photos.length < 6 ? _photos.length + 1 : _photos.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              if (index == _photos.length && _photos.length < 6) {
+                                return GestureDetector(
+                                  onTap: () => _pickPhoto(),
+                                  child: Container(
+                                    width: 72,
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.primary.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: AppTheme.primary.withValues(alpha: 0.35),
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: const Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.add_a_photo_rounded, color: AppTheme.primary, size: 22),
+                                        SizedBox(height: 4),
+                                        Text(
+                                          'Add',
+                                          style: TextStyle(
+                                            color: AppTheme.primary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              final isDefault = index == 0;
+                              return GestureDetector(
+                                onTap: () => _showPhotoActions(index),
+                                child: Stack(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(14),
+                                      child: Image.network(
+                                        _photos[index],
+                                        width: 72,
+                                        height: 82,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                    if (isDefault)
+                                      Positioned(
+                                        bottom: 4,
+                                        left: 4,
+                                        right: 4,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.primary.withValues(alpha: 0.9),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: const Text(
+                                            'Default',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       ],
                     ),
                   ),

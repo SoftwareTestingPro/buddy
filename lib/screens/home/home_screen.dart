@@ -5,7 +5,6 @@ import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../services/notification_service.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/buddy_card.dart';
 import '../auth/google_auth_dialog.dart';
 import '../meetup/schedule_meetup_modal.dart';
 import '../calculator/earnings_calculator_screen.dart';
@@ -1012,6 +1011,69 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildQuickCategoryChip(String label, IconData icon, {bool isAll = false}) {
+    final isSelected = isAll
+        ? _selectedCategories.isEmpty
+        : _selectedCategories.contains(label);
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            if (isAll) {
+              _selectedCategories.clear();
+            } else if (_selectedCategories.contains(label)) {
+              _selectedCategories.remove(label);
+            } else {
+              _selectedCategories.add(label);
+            }
+          });
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? AppTheme.primary : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isSelected ? AppTheme.primary : AppTheme.cardBorderSubtle,
+              width: 1.2,
+            ),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: AppTheme.primary.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 15,
+                color: isSelected ? Colors.white : AppTheme.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: isSelected ? Colors.white : AppTheme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildExploreTab(BuddyRepository repo) {
     return ListenableBuilder(
       listenable: repo,
@@ -1203,7 +1265,25 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 14),
+
+                  // Quick Category Filter Chips
+                  SizedBox(
+                    height: 40,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        _buildQuickCategoryChip('All', Icons.auto_awesome_rounded, isAll: true),
+                        _buildQuickCategoryChip('Coffee', Icons.coffee_rounded),
+                        _buildQuickCategoryChip('Movies', Icons.movie_rounded),
+                        _buildQuickCategoryChip('Dining', Icons.restaurant_rounded),
+                        _buildQuickCategoryChip('Fitness', Icons.fitness_center_rounded),
+                        _buildQuickCategoryChip('Gaming', Icons.sports_esports_rounded),
+                        _buildQuickCategoryChip('Walk', Icons.directions_walk_rounded),
+                        _buildQuickCategoryChip('Shopping', Icons.shopping_bag_rounded),
+                      ],
+                    ),
+                  ),
 
                   // Active Filter Pills
                   if (_hasActiveFilters) ...[
@@ -1365,7 +1445,26 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
 
                   // Buddy Cards List
-                  if (filteredBuddies.isEmpty)
+                  if (repo.isLoading && filteredBuddies.isEmpty)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        final crossAxisCount = width >= 820 ? 4 : width >= 560 ? 3 : 2;
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: crossAxisCount * 2,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossAxisCount,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: 0.72,
+                          ),
+                          itemBuilder: (_, __) => const _ShimmerBuddyCard(),
+                        );
+                      },
+                    )
+                  else if (filteredBuddies.isEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
                       decoration: BoxDecoration(
@@ -1410,42 +1509,99 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     )
-                  else
-                    ...filteredBuddies.map((buddy) {
-                      final isWish = repo.isWishlisted(buddy.id);
-                      return BuddyCard(
-                        name: buddy.fullName,
-                        gender: buddy.gender,
-                        age: buddy.ageInYearsAndMonths?['years'],
-                        city: buddy.city,
-                        state: buddy.state,
-                        bio: buddy.bio,
-                        avatarUrl: buddy.avatarUrl,
-                        rating: repo.getRatingForUser(buddy.id),
-                        reviews: repo.getReviewCountForUser(buddy.id),
-                        hourlyRate: buddy.hourlyRate,
-                        isVerified: buddy.isVerified,
-                        activePlanId: buddy.activePlanId,
-                        categories: buddy.categories,
-                        isWishlisted: isWish,
-                        onToggleWishlist: () {
-                          repo.toggleWishlist(buddy.id);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                !isWish
-                                    ? '${buddy.fullName} added to your Wishlist!'
-                                    : '${buddy.fullName} removed from your Wishlist.',
-                              ),
-                              duration: const Duration(seconds: 2),
-                              behavior: SnackBarBehavior.floating,
+                  else ...[
+                    // Featured / Top Rated Horizontal Carousel (when no search/filters active)
+                    if (!_hasActiveFilters &&
+                        _searchController.text.trim().isEmpty &&
+                        filteredBuddies.length >= 2) ...[
+                      Row(
+                        children: [
+                          const Icon(Icons.local_fire_department_rounded, color: AppTheme.primary, size: 20),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Top Rated Near You',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
                             ),
-                          );
-                        },
-                        onTap: () => _openBuddyDetail(buddy),
-                        onRequestMeetup: () => _openMeetupDirect(buddy),
-                      );
-                    }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 210,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: filteredBuddies.take(6).length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (context, index) {
+                            final buddy = filteredBuddies[index];
+                            return SizedBox(
+                              width: 155,
+                              child: _ModernBuddyGridCard(
+                                buddy: buddy,
+                                rating: repo.getRatingForUser(buddy.id),
+                                reviews: repo.getReviewCountForUser(buddy.id),
+                                isWishlisted: repo.isWishlisted(buddy.id),
+                                compact: true,
+                                onToggleWishlist: () => repo.toggleWishlist(buddy.id),
+                                onTap: () => _openBuddyDetail(buddy),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                    ],
+
+                    // Responsive Photo-First Grid
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        final crossAxisCount = width >= 820
+                            ? 4
+                            : width >= 560
+                                ? 3
+                                : 2;
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filteredBuddies.length,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: crossAxisCount,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 14,
+                            childAspectRatio: 0.72,
+                          ),
+                          itemBuilder: (context, index) {
+                            final buddy = filteredBuddies[index];
+                            final isWish = repo.isWishlisted(buddy.id);
+                            return _ModernBuddyGridCard(
+                              buddy: buddy,
+                              rating: repo.getRatingForUser(buddy.id),
+                              reviews: repo.getReviewCountForUser(buddy.id),
+                              isWishlisted: isWish,
+                              onToggleWishlist: () {
+                                repo.toggleWishlist(buddy.id);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      !isWish
+                                          ? '${buddy.fullName} added to your Wishlist!'
+                                          : '${buddy.fullName} removed from your Wishlist.',
+                                    ),
+                                    duration: const Duration(seconds: 2),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                              onTap: () => _openBuddyDetail(buddy),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 40),
                 ],
               ),
@@ -1456,4 +1612,435 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 }
+}
+
+class _ModernBuddyGridCard extends StatefulWidget {
+  final UserProfile buddy;
+  final double rating;
+  final int reviews;
+  final bool isWishlisted;
+  final bool compact;
+  final VoidCallback onToggleWishlist;
+  final VoidCallback onTap;
+
+  const _ModernBuddyGridCard({
+    required this.buddy,
+    required this.rating,
+    required this.reviews,
+    required this.isWishlisted,
+    this.compact = false,
+    required this.onToggleWishlist,
+    required this.onTap,
+  });
+
+  @override
+  State<_ModernBuddyGridCard> createState() => _ModernBuddyGridCardState();
+}
+
+class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
+  int _photoIndex = 0;
+
+  bool get _isAvailableNow {
+    final now = DateTime.now();
+    final inDay = widget.buddy.availableDays.contains(now.weekday);
+    final inHour = now.hour >= widget.buddy.availabilityStartHour &&
+        now.hour < widget.buddy.availabilityEndHour;
+    return inDay && inHour;
+  }
+
+  int get _sharedInterestsCount {
+    final myCats = BuddyRepository.instance.currentUser?.categories ?? const [];
+    if (myCats.isEmpty || widget.buddy.categories.isEmpty) return 0;
+    final mySet = myCats.map((e) => e.toLowerCase()).toSet();
+    return widget.buddy.categories.where((c) => mySet.contains(c.toLowerCase())).length;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final buddy = widget.buddy;
+    final age = buddy.ageInYearsAndMonths?['years'];
+    final nameAge = age != null ? '${buddy.fullName}, $age' : buddy.fullName;
+    final photos = buddy.allPhotos;
+    final sharedCount = _sharedInterestsCount;
+    final availableNow = _isAvailableNow;
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Full-bleed Photo (supports tap left/right when multiple photos exist)
+              if (photos.isNotEmpty)
+                Image.network(
+                  photos[_photoIndex % photos.length],
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _buildFallbackAvatar(),
+                )
+              else
+                _buildFallbackAvatar(),
+
+              // Story-style multi-photo indicator bar
+              if (photos.length > 1)
+                Positioned(
+                  top: 6,
+                  left: 10,
+                  right: 10,
+                  child: Row(
+                    children: List.generate(photos.length, (i) {
+                      final active = i == (_photoIndex % photos.length);
+                      return Expanded(
+                        child: Container(
+                          height: 2.5,
+                          margin: EdgeInsets.only(right: i < photos.length - 1 ? 3 : 0),
+                          decoration: BoxDecoration(
+                            color: active
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+
+              // Tap left/right zones to cycle photos when > 1 photo
+              if (photos.length > 1)
+                Positioned(
+                  top: 40,
+                  left: 0,
+                  right: 0,
+                  bottom: 85,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onTap: () => setState(() {
+                            _photoIndex = (_photoIndex - 1 + photos.length) % photos.length;
+                          }),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onTap: () => setState(() {
+                            _photoIndex = (_photoIndex + 1) % photos.length;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Bottom Gradient Overlay
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.05),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.78),
+                      ],
+                      stops: const [0.0, 0.45, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Top-left Verified + Available Now badges
+              Positioned(
+                top: 10,
+                left: 10,
+                right: 44,
+                child: Wrap(
+                  spacing: 5,
+                  runSpacing: 4,
+                  children: [
+                    if (availableNow)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16A34A).withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.circle, color: Color(0xFF86EFAC), size: 7),
+                            SizedBox(width: 4),
+                            Text(
+                              'Available',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (buddy.isVerified)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 13),
+                            SizedBox(width: 3),
+                            Text(
+                              'Verified',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Top-right Wishlist Heart
+              Positioned(
+                top: 8,
+                right: 8,
+                child: InkWell(
+                  onTap: widget.onToggleWishlist,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      widget.isWishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: widget.isWishlisted ? const Color(0xFFFF4D6D) : Colors.white,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ),
+
+              // Bottom Info Overlay
+              Positioned(
+                left: 11,
+                right: 11,
+                bottom: 11,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      nameAge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: widget.compact ? 13.5 : 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(Icons.location_on_rounded, color: Colors.white70, size: 12),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            buddy.city.isNotEmpty ? buddy.city : buddy.state,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Price Pill
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primary,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '₹${buddy.hourlyRate.round()}/hr',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        // Rating
+                        if (widget.reviews > 0)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                              const SizedBox(width: 2),
+                              Text(
+                                widget.rating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    if (!widget.compact && (sharedCount > 0 || buddy.categories.isNotEmpty)) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          if (sharedCount > 0)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEC4899).withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$sharedCount shared',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ...buddy.categories.take(2).map((cat) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                cat,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFallbackAvatar() {
+    final buddy = widget.buddy;
+    final initial = buddy.fullName.isNotEmpty ? buddy.fullName[0].toUpperCase() : 'B';
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppTheme.primary.withValues(alpha: 0.85),
+            AppTheme.secondary.withValues(alpha: 0.85),
+          ],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 42,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class _ShimmerBuddyCard extends StatefulWidget {
+  const _ShimmerBuddyCard();
+
+  @override
+  State<_ShimmerBuddyCard> createState() => _ShimmerBuddyCardState();
+}
+
+class _ShimmerBuddyCardState extends State<_ShimmerBuddyCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final color = Color.lerp(
+          const Color(0xFFE2E8F0),
+          const Color(0xFFF1F5F9),
+          _controller.value,
+        )!;
+        return Container(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(20),
+          ),
+        );
+      },
+    );
+  }
 }

@@ -7,6 +7,7 @@ class UserProfile {
   final String city;
   final String bio;
   final String avatarUrl;
+  final List<String> galleryPhotos;
   final String gender; // 'Male', 'Female'
   final DateTime? dateOfBirth; // Official Date of Birth
   final bool isBuddy;
@@ -35,6 +36,7 @@ class UserProfile {
     this.city = '',
     this.bio = '',
     this.avatarUrl = '',
+    this.galleryPhotos = const [],
     this.gender = '',
     this.dateOfBirth,
     this.isBuddy = false,
@@ -80,6 +82,19 @@ class UserProfile {
     return '${age['years']} yrs ${age['months']} mos';
   }
 
+  List<String> get allPhotos {
+    final list = <String>[];
+    if (avatarUrl.trim().isNotEmpty) list.add(avatarUrl.trim());
+    for (final p in galleryPhotos) {
+      final trimmed = p.trim();
+      if (trimmed.isNotEmpty && !list.contains(trimmed)) {
+        list.add(trimmed);
+      }
+      if (list.length >= 6) break;
+    }
+    return list;
+  }
+
   /// User profile is complete only if mandatory phone number, state, city, and avatar are present
   bool get isProfileComplete =>
       phoneNumber.trim().isNotEmpty &&
@@ -114,6 +129,7 @@ class UserProfile {
     int? availabilityStartHour,
     int? availabilityEndHour,
     List<int>? availableDays,
+    List<String>? galleryPhotos,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -142,6 +158,7 @@ class UserProfile {
       availabilityStartHour: availabilityStartHour ?? this.availabilityStartHour,
       availabilityEndHour: availabilityEndHour ?? this.availabilityEndHour,
       availableDays: availableDays ?? this.availableDays,
+      galleryPhotos: galleryPhotos ?? this.galleryPhotos,
     );
   }
 
@@ -173,6 +190,7 @@ class UserProfile {
       'availabilityStartHour': availabilityStartHour,
       'availabilityEndHour': availabilityEndHour,
       'availableDays': availableDays,
+      'galleryPhotos': galleryPhotos,
     };
   }
 
@@ -212,6 +230,9 @@ class UserProfile {
       availableDays: (json['availableDays'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ??
           (json['available_days'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ??
           const [1, 2, 3, 4, 5, 6, 7],
+      galleryPhotos: (json['galleryPhotos'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          (json['gallery_photos'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          const [],
     );
   }
 }

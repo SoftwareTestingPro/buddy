@@ -198,7 +198,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
     }
 
     final currentUser = BuddyRepository.instance.currentUser;
-    final wallet = repo.availableWalletBalance;
+    final wallet = BuddyRepository.instance.availableWalletBalance;
     final walletUsed = _useWallet ? (wallet >= _totalPrice ? _totalPrice : wallet) : 0.0;
     final remainingToPay = (_totalPrice - walletUsed).clamp(0.0, double.infinity);
 
@@ -478,7 +478,7 @@ class _ScheduleMeetupModalState extends State<ScheduleMeetupModal> {
                     Builder(
                       builder: (context) {
                         final currentUser = BuddyRepository.instance.currentUser;
-                        final wallet = repo.availableWalletBalance;
+                        final wallet = BuddyRepository.instance.availableWalletBalance;
                         final walletUsed = _useWallet ? (wallet >= _totalPrice ? _totalPrice : wallet) : 0.0;
                         final remainingToPay = (_totalPrice - walletUsed).clamp(0.0, double.infinity);
 

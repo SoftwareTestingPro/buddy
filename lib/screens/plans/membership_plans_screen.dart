@@ -366,7 +366,7 @@ class MembershipPlansScreen extends StatelessWidget {
                                                       return;
                                                     }
 
-                                                    final price = plan.monthlyPrice.toDouble();
+                                                    final price = double.tryParse(plan.price.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
                                                     if (price <= 0) {
                                                       await repo.subscribeToPlan(plan.id);
                                                       if (context.mounted) {

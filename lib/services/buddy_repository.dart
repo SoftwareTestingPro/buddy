@@ -178,6 +178,9 @@ class BuddyRepository extends ChangeNotifier {
       loadRemoteMeetups();
       loadRemoteWishlist();
       loadMySubmittedReviews();
+      if (_currentUser != null) {
+        SupabaseService.instance.updateLastSeen(_currentUser!.id);
+      }
     }
 
     _setLoading(false);

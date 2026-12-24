@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../data/india_location_data.dart';
 import '../../data/app_data.dart';
@@ -32,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   final ScrollController _exploreScrollController = ScrollController();
+  Timer? _presenceTimer;
   final ScrollController _earningsScrollController = ScrollController();
   final ScrollController _plansScrollController = ScrollController();
   final ScrollController _profileScrollController = ScrollController();
@@ -272,6 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _searchController.dispose();
     _exploreScrollController.dispose();
+    _presenceTimer?.cancel();
     _earningsScrollController.dispose();
     _plansScrollController.dispose();
     _profileScrollController.dispose();

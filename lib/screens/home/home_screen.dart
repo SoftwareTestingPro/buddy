@@ -1552,6 +1552,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          const Icon(Icons.explore_rounded, color: AppTheme.primary, size: 19),
+                          const SizedBox(width: 6),
+                          Text(
+                            'All Buddies',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
                     ],
 
                     // Responsive Photo-First Grid
@@ -1648,20 +1662,19 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
     return inDay && inHour;
   }
 
-  int get _sharedInterestsCount {
-    final myCats = BuddyRepository.instance.currentUser?.categories ?? const [];
-    if (myCats.isEmpty || widget.buddy.categories.isEmpty) return 0;
-    final mySet = myCats.map((e) => e.toLowerCase()).toSet();
-    return widget.buddy.categories.where((c) => mySet.contains(c.toLowerCase())).length;
-  }
-
   @override
   Widget build(BuildContext context) {
     final buddy = widget.buddy;
     final age = buddy.ageInYearsAndMonths?['years'];
-    final nameAge = age != null ? '${buddy.fullName}, $age' : buddy.fullName;
+    final genderTag = buddy.gender.toLowerCase() == 'female'
+        ? 'F'
+        : (buddy.gender.toLowerCase() == 'male' ? 'M' : '');
+    final suffix = [
+      if (genderTag.isNotEmpty) genderTag,
+      if (age != null) '$age',
+    ].join(' ');
+    final nameAge = suffix.isNotEmpty ? '${buddy.fullName}, $suffix' : buddy.fullName;
     final photos = buddy.allPhotos;
-    final sharedCount = _sharedInterestsCount;
     final availableNow = _isAvailableNow;
 
     return GestureDetector(
@@ -1919,48 +1932,6 @@ class _ModernBuddyGridCardState extends State<_ModernBuddyGridCard> {
                           ),
                       ],
                     ),
-                    if (!widget.compact && (sharedCount > 0 || buddy.categories.isNotEmpty)) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          if (sharedCount > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEC4899).withValues(alpha: 0.85),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '$sharedCount shared',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ...buddy.categories.take(2).map((cat) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                cat,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ],
                   ],
                 ),
               ),

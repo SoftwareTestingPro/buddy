@@ -18,6 +18,7 @@ class BuddyDetailScreen extends StatefulWidget {
 }
 
 class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
+  int _currentPhotoIndex = 0;
   @override
   void initState() {
     super.initState();
@@ -108,25 +109,66 @@ class _BuddyDetailScreenState extends State<BuddyDetailScreen> {
               background: Stack(
                 fit: StackFit.expand,
                 children: [
-                  AppAvatar(
-                    avatarUrl: buddy.avatarUrl,
-                    name: buddy.fullName,
-                    borderRadius: BorderRadius.zero,
-                  ),
+                  if (buddy.allPhotos.isNotEmpty)
+                    PageView.builder(
+                      itemCount: buddy.allPhotos.length,
+                      onPageChanged: (idx) => setState(() => _currentPhotoIndex = idx),
+                      itemBuilder: (context, idx) => Image.network(
+                        buddy.allPhotos[idx],
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => AppAvatar(
+                          avatarUrl: '',
+                          name: buddy.fullName,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                      ),
+                    )
+                  else
+                    AppAvatar(
+                      avatarUrl: buddy.avatarUrl,
+                      name: buddy.fullName,
+                      borderRadius: BorderRadius.zero,
+                    ),
                   // Dark gradient overlay
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.black.withValues(alpha: 0.6),
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.85),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
+                  IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.black.withValues(alpha: 0.6),
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.85),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
                       ),
                     ),
                   ),
+                  if (buddy.allPhotos.length > 1)
+                    Positioned(
+                      top: 52,
+                      left: 0,
+                      right: 0,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(buddy.allPhotos.length, (i) {
+                          final active = i == _currentPhotoIndex;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: active ? 18 : 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? Colors.white
+                                  : Colors.white.withValues(alpha: 0.45),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
                   // Buddy Profile Overlay Name
                   Positioned(
                     bottom: 24,

@@ -1292,16 +1292,8 @@ class BuddyRepository extends ChangeNotifier {
     return true;
   }
 
-  /// Wallet balance minus funds already committed to pending outgoing meetup requests
-  double get availableWalletBalance {
-    if (_currentUser == null) return 0.0;
-    final pendingTotal = _meetups
-        .where((m) =>
-            m.clientId == _currentUser!.id &&
-            m.status == MeetupStatus.pending)
-        .fold<double>(0.0, (sum, m) => sum + m.totalAmount);
-    return (_currentUser!.walletBalance - pendingTotal).clamp(0.0, double.infinity);
-  }
+  /// Available wallet balance
+  double get availableWalletBalance => _currentUser?.walletBalance ?? 0.0;
 
   /// Check whether the current user has already submitted a review for this meetup
   bool hasReviewedMeetup(String meetupId) {

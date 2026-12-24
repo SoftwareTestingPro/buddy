@@ -355,27 +355,34 @@ class MembershipPlansScreen extends StatelessWidget {
                                             ],
                                           ),
                                           child: ElevatedButton(
-                                            onPressed: () async {
-                                              if (!repo.isAuthenticated) {
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (context) => const GoogleAuthDialog(),
-                                                );
-                                                return;
-                                              }
+                                            onPressed: isCurrentPlan
+                                                ? null
+                                                : () async {
+                                                    if (!repo.isAuthenticated) {
+                                                      showDialog(
+                                                        context: context,
+                                                        builder: (context) => const GoogleAuthDialog(),
+                                                      );
+                                                      return;
+                                                    }
 
-                                              await repo.subscribeToPlan(plan.id);
+                                                    final price = plan.monthlyPrice.toDouble();
+                                                    if (price <= 0) {
+                                                      await repo.subscribeToPlan(plan.id);
+                                                      if (context.mounted) {
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          SnackBar(
+                                                            behavior: SnackBarBehavior.floating,
+                                                            content: Text('${plan.title} activated!'),
+                                                            backgroundColor: AppTheme.success,
+                                                          ),
+                                                        );
+                                                      }
+                                                      return;
+                                                    }
 
-                                              if (context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(
-                                                    behavior: SnackBarBehavior.floating,
-                                                    content: Text('${plan.title} activated! You can now book buddies.'),
-                                                    backgroundColor: AppTheme.success,
-                                                  ),
-                                                );
-                                              }
-                                            },
+                                                    await _showPlanPaymentSheet(context, repo, plan, price);
+                                                  },
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: Colors.transparent,
                                               foregroundColor: (isCurrentPlan || plan.isPopular)
@@ -409,6 +416,169 @@ class MembershipPlansScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _showPlanPaymentSheet(
+    BuildContext context,
+    BuddyRepository repo,
+    dynamic plan,
+    double price,
+  ) async {
+    final wallet = repo.currentUser?.walletBalance ?? 0.0;
+    final hasEnoughWallet = wallet >= price;
+    final pending = (price - wallet).clamp(0.0, price);
+    String method = 'UPI';
+    bool processing = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Activate ${plan.title}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.cardBorderSubtle),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Plan Price', style: TextStyle(color: AppTheme.textSecondary)),
+                        Text('₹${price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Wallet Balance', style: TextStyle(color: AppTheme.textSecondary)),
+                        Text(
+                          '₹${wallet.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: hasEnoughWallet ? AppTheme.success : Colors.orange.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!hasEnoughWallet) ...[
+                      const Divider(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Pending to Pay', style: TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            '₹${pending.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 16,
+                              color: AppTheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (!hasEnoughWallet) ...[
+                const SizedBox(height: 14),
+                const Text(
+                  'Pay pending amount via:',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: ['UPI', 'Card'].map((m) {
+                    final selected = method == m;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: m == 'UPI' ? 8 : 0),
+                        child: ChoiceChip(
+                          label: Center(child: Text(m)),
+                          selected: selected,
+                          onSelected: (_) => setSheetState(() => method = m),
+                          selectedColor: AppTheme.primary.withValues(alpha: 0.15),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: 18),
+              ElevatedButton(
+                onPressed: processing
+                    ? null
+                    : () async {
+                        setSheetState(() => processing = true);
+                        final newWallet = hasEnoughWallet ? (wallet - price) : 0.0;
+                        if (repo.currentUser != null) {
+                          await repo.updateProfile(
+                            repo.currentUser!.copyWith(walletBalance: newWallet),
+                          );
+                        }
+                        await repo.subscribeToPlan(plan.id);
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              content: Text(
+                                hasEnoughWallet
+                                    ? '${plan.title} activated! ₹${price.toStringAsFixed(0)} deducted from Wallet.'
+                                    : '${plan.title} activated via Wallet + $method!',
+                              ),
+                              backgroundColor: AppTheme.success,
+                            ),
+                          );
+                        }
+                      },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: processing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Text(
+                        hasEnoughWallet
+                            ? 'Pay ₹${price.toStringAsFixed(0)} from Wallet'
+                            : 'Pay ₹${pending.toStringAsFixed(0)} via $method & Activate',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

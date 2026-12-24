@@ -253,7 +253,9 @@ class _EarningsCalculatorScreenState extends State<EarningsCalculatorScreen> {
                       } else {
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (context) => ProfileSetupScreen(initialProfile: repo.currentUser!),
+                            builder: (context) => ProfileSetupScreen(
+                              initialProfile: repo.currentUser!.copyWith(isBuddy: true),
+                            ),
                           ),
                         );
                       }

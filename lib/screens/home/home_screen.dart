@@ -842,9 +842,13 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: AppTheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
-                              'PRO',
-                              style: TextStyle(
+                            child: Text(
+                              () {
+                                final plan = (repo.currentUser?.activePlanId ?? 'starter').toLowerCase();
+                                if (plan == 'star_member') return 'STAR';
+                                return plan.toUpperCase();
+                              }(),
+                              style: const TextStyle(
                                 color: AppTheme.primary,
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,

@@ -147,6 +147,7 @@ class SupabaseService {
         'email': profile.email,
         'phone_number': profile.phoneNumber,
         'avatar_url': profile.avatarUrl,
+        'gallery_photos': profile.galleryPhotos,
         'state': profile.state,
         'city': profile.city,
         'bio': profile.bio,

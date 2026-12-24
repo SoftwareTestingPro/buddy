@@ -394,7 +394,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                                 ),
                                 child: AppAvatar(
                                   avatarUrl: _photos.isNotEmpty ? _photos.first : _avatarUrl,
-      galleryPhotos: _photos,
                                   name: _nameController.text.trim().isNotEmpty
                                       ? _nameController.text.trim()
                                       : widget.initialProfile.fullName,

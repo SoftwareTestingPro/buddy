@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/user_profile.dart';
 import '../../services/buddy_repository.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/buddy_card.dart';
+import '../../widgets/app_avatar.dart';
 import '../meetup/schedule_meetup_modal.dart';
 import '../explore/buddy_detail_screen.dart';
 
@@ -77,37 +77,50 @@ class WishlistScreen extends StatelessWidget {
             itemCount: wishlisted.length,
             itemBuilder: (context, index) {
               final buddy = wishlisted[index];
-              return BuddyCard(
-                name: buddy.fullName,
-                gender: buddy.gender,
-                age: buddy.ageInYearsAndMonths?['years'],
-                city: buddy.city,
-                state: buddy.state,
-                bio: buddy.bio,
-                avatarUrl: buddy.avatarUrl,
-                rating: buddy.rating,
-                reviews: buddy.totalReviews,
-                hourlyRate: buddy.hourlyRate,
-                isVerified: buddy.isVerified,
-                activePlanId: buddy.activePlanId,
-                categories: buddy.categories,
-                isWishlisted: true,
-                onToggleWishlist: () => repo.toggleWishlist(buddy.id),
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => BuddyDetailScreen(buddy: buddy),
-                    ),
-                  );
-                },
-                onRequestMeetup: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => ScheduleMeetupModal(buddy: buddy),
-                  );
-                },
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  leading: AppAvatar(avatarUrl: buddy.avatarUrl, name: buddy.fullName, radius: 26),
+                  title: Text(buddy.fullName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${buddy.city.isNotEmpty ? buddy.city : buddy.state} • ₹${buddy.hourlyRate.round()}/hr',
+                    style: const TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.favorite_rounded, color: Color(0xFFFF4D6D)),
+                        onPressed: () => repo.toggleWishlist(buddy.id),
+                      ),
+                      ElevatedButton(
+                        onPressed: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => ScheduleMeetupModal(buddy: buddy),
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        child: const Text('Meetup', style: TextStyle(fontSize: 12, color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => BuddyDetailScreen(buddy: buddy),
+                      ),
+                    );
+                  },
+                ),
               );
             },
           );
